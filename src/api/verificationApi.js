@@ -1,4 +1,4 @@
-import { apiRequest } from "./httpClient";
+import { apiRequest, setAuthToken, unwrapApiData } from "./httpClient";
 
 export async function uploadVerificationFilesApi(files) {
   const formData = new FormData();
@@ -14,7 +14,7 @@ export async function uploadVerificationFilesApi(files) {
     return null;
   }
 
-  return result.data;
+  return unwrapApiData(result.data);
 }
 
 export async function verifyIdentityApi(role, idValue) {
@@ -28,7 +28,7 @@ export async function verifyIdentityApi(role, idValue) {
     return null;
   }
 
-  return result.data;
+  return unwrapApiData(result.data);
 }
 
 export async function adminLoginApi(username, password) {
@@ -42,5 +42,10 @@ export async function adminLoginApi(username, password) {
     return null;
   }
 
-  return result.data;
+  const data = unwrapApiData(result.data);
+  if (data?.token) {
+    setAuthToken(data.token);
+  }
+
+  return data;
 }

@@ -1,75 +1,84 @@
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useCatalog } from "../context/CatalogContext";
 
 function HomePage() {
-  const { customProducts } = useAuth();
-  
+  const { products, isLoading, error } = useCatalog();
+
   // Filter available custom products by category
-  const availableCustomProducts = customProducts.filter(p => p.available);
+  const availableCustomProducts = (products || []).filter(
+    (p) => p.available === true,
+  );
 
   return (
     <section className="landing landing-fit">
       <div className="landing-hero">
         <p className="eyebrow">Identity products portal</p>
         <h1>Student and Staff Identity Purchase Access</h1>
-        <p>
-          Select your role and verify your number against records uploaded by the super admin before accessing
-          purchases.
-        </p>
+        <p>Please select appropriate products for purchase</p>
         <div className="hero-actions">
           <Link className="secondary-action hero-btn" to="/admin/login">
-            Admin
+            Login
           </Link>
         </div>
       </div>
 
       <div className="landing-options">
-        <article className="service-card">
-          <span className="service-code">01</span>
-          <h2>Student Lanyard</h2>
-          <p>Matric number verification, then continue to the lanyard purchase page.</p>
-          <Link className="text-action" to="/verify/student">
-            Student Lanyard Purchase
-          </Link>
-        </article>
+        {/* Show loading state */}
+        {isLoading && (
+          <div className="loading-state">
+            <div className="loading-spinner" />
+            <p>Loading products...</p>
+          </div>
+        )}
 
-        <article className="service-card">
-          <span className="service-code">02</span>
-          <h2>Staff Lanyard</h2>
-          <p>Staff verify with PF number before accessing payment.</p>
-          <Link className="text-action" to="/verify/staff">
-            Start Lanyard Purchase
-          </Link>
-        </article>
-
-        <article className="service-card">
-          <span className="service-code">03</span>
-          <h2>Staff ID Card</h2>
-          <p>Start staff ID card processing and renewal.</p>
-          <Link className="text-action" to="/verify/staff">
-            Start staff ID card process
-          </Link>
-        </article>
+        {/* Show error state */}
+        {error && (
+          <p style={{ textAlign: "center", padding: "2rem", color: "red" }}>
+            Error: {error}
+          </p>
+        )}
 
         {/* Display Custom Products */}
-        {availableCustomProducts.map((product, index) => (
-          <article key={product.id} className="service-card">
-            <span className="service-code">{String(index + 4).padStart(2, '0')}</span>
-            <h2>{product.name}</h2>
-            <p>{product.description || `Purchase ${product.name} for ${product.category === 'both' ? 'students and staff' : product.category}.`}</p>
-            <p style={{ fontWeight: 700, color: "var(--ui-blue)", marginTop: "8px" }}>
-              ₦{product.price.toLocaleString()}
-            </p>
-            <Link 
-              className="text-action" 
-              to={`/verify/${product.category === 'both' ? 'student' : product.category}`}
-            >
-              {product.category === 'student' ? 'Student Purchase' : 
-               product.category === 'staff' ? 'Staff Purchase' : 
-               'Purchase Now'}
-            </Link>
-          </article>
-        ))}
+        {!isLoading && !error && availableCustomProducts.length === 0 && (
+          <p style={{ textAlign: "center", padding: "2rem" }}>
+            No products available
+          </p>
+        )}
+
+        {!isLoading &&
+          !error &&
+          availableCustomProducts.map((product, index) => (
+            <article key={product.id} className="service-card">
+              <span className="service-code">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <h2>{product.name}</h2>
+              <p>
+                {product.description ||
+                  `Purchase ${product.name} for ${product.category === "both" ? "students and staff" : product.category}.`}
+              </p>
+              <p
+                style={{
+                  fontWeight: 700,
+                  color: "var(--ui-blue)",
+                  marginTop: "8px",
+                }}
+              >
+                ₦{product.price.toLocaleString()}
+              </p>
+              <Link
+                className="text-action"
+                to={`/verify/${product.category === "both" ? "student" : product.category}`}
+              >
+                {product.category === "student"
+                  ? "Student Purchase"
+                  : product.category === "staff"
+                    ? "Staff Purchase"
+                    : "Purchase Now"}
+              </Link>
+            </article>
+          ))}
       </div>
     </section>
   );

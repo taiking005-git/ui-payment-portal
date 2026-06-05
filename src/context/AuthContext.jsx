@@ -1,6 +1,13 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { read, utils } from "xlsx";
-import { adminLoginApi, uploadVerificationFilesApi, verifyIdentityApi } from "../api/verificationApi";
+import { getCurrentAdminApi, logoutAdminApi } from "../api/adminApi";
+import { isBackendEnabled } from "../api/config";
+import { setAuthToken } from "../api/httpClient";
+import {
+  adminLoginApi,
+  uploadVerificationFilesApi,
+  verifyIdentityApi,
+} from "../api/verificationApi";
 
 const AuthContext = createContext(null);
 
@@ -31,7 +38,9 @@ const normalizeId = (value) =>
 
 const getValueByAliases = (row, aliases) => {
   for (const alias of aliases) {
-    const found = Object.keys(row).find((key) => normalizeKey(key) === normalizeKey(alias));
+    const found = Object.keys(row).find(
+      (key) => normalizeKey(key) === normalizeKey(alias),
+    );
     if (found && String(row[found]).trim()) {
       const value = String(row[found]).trim();
       // Debug: uncomment to see which columns are matched
@@ -65,19 +74,19 @@ const parseFiles = async (files) => {
 
       for (const row of rows) {
         const matric = getValueByAliases(row, [
-          "matric", 
-          "matric_number", 
-          "matric no", 
+          "matric",
+          "matric_number",
+          "matric no",
           "matricno",
           "matric number",
           "student id",
           "studentid",
-          "student_id"
+          "student_id",
         ]);
         const pf = getValueByAliases(row, [
-          "pf", 
-          "pf_number", 
-          "pf no", 
+          "pf",
+          "pf_number",
+          "pf no",
           "pfno",
           "pf number",
           "pfnumber",
@@ -88,44 +97,44 @@ const parseFiles = async (files) => {
           "staff number",
           "employee id",
           "employeeid",
-          "employee number"
+          "employee number",
         ]);
         const name = getValueByAliases(row, [
-          "name", 
-          "full_name", 
+          "name",
+          "full_name",
           "fullname",
           "full name",
           "staff name",
-          "student name"
+          "student name",
         ]);
         const email = getValueByAliases(row, [
-          "email", 
-          "email_address", 
+          "email",
+          "email_address",
           "e-mail",
           "email address",
-          "mail"
+          "mail",
         ]);
         const phone = getValueByAliases(row, [
-          "phone", 
-          "phone_number", 
-          "mobile", 
+          "phone",
+          "phone_number",
+          "mobile",
           "tel",
           "phone number",
           "phonenumber",
           "telephone",
-          "contact"
+          "contact",
         ]);
         const department = getValueByAliases(row, [
-          "department", 
-          "faculty", 
+          "department",
+          "faculty",
           "unit",
-          "dept"
+          "dept",
         ]);
         const designation = getValueByAliases(row, [
-          "designation", 
-          "title", 
+          "designation",
+          "title",
           "position",
-          "rank"
+          "rank",
         ]);
 
         if (matric) {
@@ -137,7 +146,14 @@ const parseFiles = async (files) => {
             phone: phone || "",
             department: department || "N/A",
           };
-          console.log("✅ Added student - Matric:", matric, "→ Normalized:", normalizedMatric, "| Name:", name);
+          console.log(
+            "✅ Added student - Matric:",
+            matric,
+            "→ Normalized:",
+            normalizedMatric,
+            "| Name:",
+            name,
+          );
         }
 
         if (pf) {
@@ -150,12 +166,24 @@ const parseFiles = async (files) => {
             department: department || "N/A",
             designation: designation || "N/A",
           };
-          console.log("✅ Added staff - PF:", pf, "→ Normalized:", normalizedPf, "| Name:", name);
+          console.log(
+            "✅ Added staff - PF:",
+            pf,
+            "→ Normalized:",
+            normalizedPf,
+            "| Name:",
+            name,
+          );
         } else {
           // Log rows that don't have PF numbers for debugging
           const hasOtherData = name || email || phone;
           if (hasOtherData) {
-            console.log("⚠️ Row skipped (no PF number found) - Name:", name, "| Row keys:", Object.keys(row).slice(0, 5));
+            console.log(
+              "⚠️ Row skipped (no PF number found) - Name:",
+              name,
+              "| Row keys:",
+              Object.keys(row).slice(0, 5),
+            );
           }
         }
       }
@@ -172,7 +200,10 @@ const parseFiles = async (files) => {
 };
 
 export function AuthProvider({ children }) {
-  const [verificationData, setVerificationData] = useState({ students: {}, staffs: {} });
+  const [verificationData, setVerificationData] = useState({
+    students: {},
+    staffs: {},
+  });
   const [verifiedUser, setVerifiedUser] = useState(null);
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
   const [customProducts, setCustomProducts] = useState([]);
@@ -191,24 +222,27 @@ export function AuthProvider({ children }) {
     const rawData = localStorage.getItem(STORAGE_KEYS.verificationData);
     const rawVerifiedUser = localStorage.getItem(STORAGE_KEYS.verifiedUser);
     const rawAdminSession = localStorage.getItem(STORAGE_KEYS.adminSession);
-    const rawCustomProducts = localStorage.getItem(STORAGE_KEYS.customProducts);
+    // const rawCustomProducts = localStorage.getItem(STORAGE_KEYS.customProducts);
     const rawAdminsList = localStorage.getItem(STORAGE_KEYS.adminsList);
     const rawCurrentAdmin = localStorage.getItem(STORAGE_KEYS.currentAdmin);
 
-    if (rawData) {
-      setVerificationData(JSON.parse(rawData));
-    }
+    // const fetchUserData = async () => {
+    //   if (!isBackendEnabled) return;
+    //   const response = await verifyIdentityApi();
 
-    if (rawVerifiedUser) {
-      setVerifiedUser(JSON.parse(rawVerifiedUser));
-    }
+    //   console.log(response);
+    // };
+
+    // if (rawData) {
+    //   setVerificationData(JSON.parse(rawData));
+    // }
+
+    // if (rawVerifiedUser) {
+    //   setVerifiedUser(JSON.parse(rawVerifiedUser));
+    // }
 
     if (rawAdminSession) {
       setIsAdminLoggedIn(rawAdminSession === "1");
-    }
-
-    if (rawCustomProducts) {
-      setCustomProducts(JSON.parse(rawCustomProducts));
     }
 
     if (rawAdminsList) {
@@ -219,6 +253,18 @@ export function AuthProvider({ children }) {
       setCurrentAdmin(JSON.parse(rawCurrentAdmin));
     }
   }, []);
+
+  useEffect(() => {
+    if (!isBackendEnabled || !isAdminLoggedIn) {
+      return;
+    }
+
+    getCurrentAdminApi().then((admin) => {
+      if (!admin) return;
+      setCurrentAdmin(admin);
+      localStorage.setItem(STORAGE_KEYS.currentAdmin, JSON.stringify(admin));
+    });
+  }, [isAdminLoggedIn]);
 
   const uploadVerificationFiles = async (files) => {
     const remoteParsed = await uploadVerificationFilesApi(files);
@@ -240,7 +286,6 @@ export function AuthProvider({ children }) {
       };
 
       setVerifiedUser(identity);
-      localStorage.setItem(STORAGE_KEYS.verifiedUser, JSON.stringify(identity));
       return identity;
     }
 
@@ -249,21 +294,28 @@ export function AuthProvider({ children }) {
     console.log("User Type:", role);
     console.log("ID Entered:", idValue);
     console.log("ID Normalized:", normalizedId);
-    console.log("Looking in database:", role === "student" ? "students" : "staffs");
-    
-    const database = role === "student" ? verificationData.students : verificationData.staffs;
+    console.log(
+      "Looking in database:",
+      role === "student" ? "students" : "staffs",
+    );
+
+    const database =
+      role === "student" ? verificationData.students : verificationData.staffs;
     const record = database[normalizedId];
-    
-    console.log("Available IDs in database:", Object.keys(database).slice(0, 20)); // Show first 20
+
+    console.log(
+      "Available IDs in database:",
+      Object.keys(database).slice(0, 20),
+    ); // Show first 20
     console.log("Total records:", Object.keys(database).length);
     console.log("Match found:", record ? "YES ✅" : "NO ❌");
-    
+
     if (record) {
       console.log("Matched Record:", record);
     } else {
       console.log("❌ No match found. Checking for similar IDs...");
-      const similarIds = Object.keys(database).filter(id => 
-        id.includes(normalizedId) || normalizedId.includes(id)
+      const similarIds = Object.keys(database).filter(
+        (id) => id.includes(normalizedId) || normalizedId.includes(id),
       );
       if (similarIds.length > 0) {
         console.log("Similar IDs found:", similarIds);
@@ -293,22 +345,33 @@ export function AuthProvider({ children }) {
 
   const adminLogin = async (username, password) => {
     const remoteAuth = await adminLoginApi(username, password);
-    if (remoteAuth?.ok || remoteAuth?.token) {
+    if (remoteAuth?.token) {
       setIsAdminLoggedIn(true);
       localStorage.setItem(STORAGE_KEYS.adminSession, "1");
+      setCurrentAdmin(remoteAuth.admin);
+      localStorage.setItem(
+        STORAGE_KEYS.currentAdmin,
+        JSON.stringify(remoteAuth.admin),
+      );
       return true;
     }
 
     // Check against stored admins list
-    const admin = adminsList.find(a => a.username === username);
-    
+    const admin = adminsList.find((a) => a.username === username);
+
     // For default superadmin
-    if (username === ADMIN_CREDENTIALS.username && password === ADMIN_CREDENTIALS.password) {
+    if (
+      username === ADMIN_CREDENTIALS.username &&
+      password === ADMIN_CREDENTIALS.password
+    ) {
       setIsAdminLoggedIn(true);
       localStorage.setItem(STORAGE_KEYS.adminSession, "1");
-      const superAdmin = adminsList.find(a => a.username === "superadmin");
+      const superAdmin = adminsList.find((a) => a.username === "superadmin");
       setCurrentAdmin(superAdmin);
-      localStorage.setItem(STORAGE_KEYS.currentAdmin, JSON.stringify(superAdmin));
+      localStorage.setItem(
+        STORAGE_KEYS.currentAdmin,
+        JSON.stringify(superAdmin),
+      );
       return true;
     }
 
@@ -324,7 +387,12 @@ export function AuthProvider({ children }) {
     return false;
   };
 
-  const adminLogout = () => {
+  const adminLogout = async () => {
+    if (isBackendEnabled) {
+      await logoutAdminApi();
+    } else {
+      setAuthToken(null);
+    }
     setIsAdminLoggedIn(false);
     setCurrentAdmin(null);
     localStorage.removeItem(STORAGE_KEYS.adminSession);
@@ -364,7 +432,14 @@ export function AuthProvider({ children }) {
       saveCustomProducts,
       saveAdminsList,
     }),
-    [verificationData, verifiedUser, isAdminLoggedIn, customProducts, adminsList, currentAdmin],
+    [
+      verificationData,
+      verifiedUser,
+      isAdminLoggedIn,
+      customProducts,
+      adminsList,
+      currentAdmin,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

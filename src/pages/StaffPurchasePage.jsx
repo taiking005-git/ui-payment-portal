@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { initializeRemitaPayment } from "../api/paymentApi";
+import { getCatalogApi } from "../api/catalogApi";
 
 const PRICES = {
   Lanyard: 2500,
@@ -14,6 +15,7 @@ function StaffPurchasePage() {
   const { verifiedUser, clearVerifiedUser } = useAuth();
   const [product, setProduct] = useState("Lanyard");
   const [cardMode, setCardMode] = useState("New");
+  const [prices, setPrices] = useState(PRICES);
   const [paid, setPaid] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [paymentReference, setPaymentReference] = useState("");
@@ -24,10 +26,22 @@ function StaffPurchasePage() {
 
   const amount = useMemo(() => {
     if (product === "Lanyard") {
-      return PRICES.Lanyard;
+      return prices.Lanyard;
     }
-    return cardMode === "Renewal" ? PRICES["ID Card Renewal"] : PRICES["ID Card"];
-  }, [product, cardMode]);
+    return cardMode === "Renewal" ? prices["ID Card Renewal"] : prices["ID Card"];
+  }, [product, cardMode, prices]);
+
+  useEffect(() => {
+    getCatalogApi().then((catalog) => {
+      if (!catalog) return;
+      const bySlug = Object.fromEntries((catalog.products || []).map((item) => [item.slug, item.price]));
+      setPrices({
+        Lanyard: bySlug["staff-lanyard"] ?? PRICES.Lanyard,
+        "ID Card": bySlug["staff-id-new"] ?? PRICES["ID Card"],
+        "ID Card Renewal": bySlug["staff-id-renewal"] ?? PRICES["ID Card Renewal"],
+      });
+    });
+  }, []);
 
   const handlePay = async () => {
     if (!userEmail || !userPhone) {

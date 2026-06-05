@@ -8,6 +8,7 @@ function VerifyPage() {
   const { verifyIdentity } = useAuth();
   const [inputValue, setInputValue] = useState("");
   const [error, setError] = useState("");
+  const [isProcessing, setIsProcessing] = useState(false);
 
   const isStudent = role === "student";
   const isStaff = role === "staff";
@@ -36,20 +37,28 @@ function VerifyPage() {
       return;
     }
 
-    const verified = await verifyIdentity(role, inputValue);
-    if (!verified) {
-      setError(`${idLabel} was not found in super admin uploaded records.`);
-      return;
-    }
+    setIsProcessing(true);
+    try {
+      const verified = await verifyIdentity(role, inputValue);
+      if (!verified) {
+        setError(`${idLabel} was not found in our records.`);
+        return;
+      }
 
-    navigate(isStudent ? "/purchase/student" : "/purchase/staff");
+      navigate(isStudent ? "/purchase/student" : "/purchase/staff");
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   return (
     <article className="panel single-panel">
       <p className="eyebrow">{roleName} verification</p>
       <h2>Verify before purchase access</h2>
-      <p>Only staff and Students of the institution with matric number or PF number are allowed to purchase.</p>
+      <p>
+        Only staff and Students of the institution with matric number or PF
+        number are allowed to purchase.
+      </p>
 
       <form onSubmit={handleSubmit} className="stack-form">
         <label>
@@ -63,8 +72,12 @@ function VerifyPage() {
 
         {error && <p className="form-error">{error}</p>}
 
-        <button className="primary-action" type="submit">
-          Verify and Continue
+        <button
+          className="primary-action"
+          type="submit"
+          disabled={isProcessing}
+        >
+          {isProcessing ? "Verifying..." : "Verify and Continue"}
         </button>
       </form>
     </article>

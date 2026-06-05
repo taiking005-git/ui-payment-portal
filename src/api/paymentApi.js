@@ -1,4 +1,4 @@
-import { apiRequest } from "./httpClient";
+import { apiRequest, unwrapApiData } from "./httpClient";
 
 /**
  * Initialize Remita payment
@@ -25,7 +25,11 @@ export async function initializeRemitaPayment(paymentData) {
     });
     
     if (response.ok && response.data) {
-      return response.data;
+      const data = unwrapApiData(response.data);
+      return {
+        success: response.data.success ?? true,
+        ...(data || {}),
+      };
     }
     
     // Fallback for development/testing
@@ -58,7 +62,11 @@ export async function verifyRemitaPayment(rrr) {
     const response = await apiRequest(`/api/payment/verify/${rrr}`);
     
     if (response.ok && response.data) {
-      return response.data;
+      const data = unwrapApiData(response.data);
+      return {
+        success: response.data.success ?? true,
+        ...(data || {}),
+      };
     }
     
     // Fallback for development/testing
@@ -88,7 +96,7 @@ export async function getPaymentHistory(idNumber) {
     const response = await apiRequest(`/api/payment/history/${idNumber}`);
     
     if (response.ok && response.data) {
-      return response.data;
+      return unwrapApiData(response.data);
     }
     
     return [];
@@ -114,7 +122,11 @@ export async function submitPaymentDetails(paymentDetails) {
     });
     
     if (response.ok && response.data) {
-      return response.data;
+      const data = unwrapApiData(response.data);
+      return {
+        success: response.data.success ?? true,
+        ...(data || {}),
+      };
     }
     
     return {

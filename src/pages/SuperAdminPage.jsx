@@ -1,5 +1,23 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import {
+  approveDocumentApi,
+  changeAdminPasswordApi,
+  confirmPickupApi,
+  createAdminApi,
+  createPickupPointApi,
+  createProductApi,
+  deleteAdminApi,
+  deletePickupPointApi,
+  deleteProductApi,
+  listAdminsApi,
+  listPickupPointsApi,
+  listProductsApi,
+  listTransactionsApi,
+  setProductAvailabilityApi,
+  updateProductApi,
+} from "../api/adminApi";
+import { isBackendEnabled } from "../api/config";
 import { useAuth } from "../context/AuthContext";
 
 function SuperAdminPage() {
@@ -21,6 +39,7 @@ function SuperAdminPage() {
   const [message, setMessage] = useState("");
   const [showMessageModal, setShowMessageModal] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [allProducts, setAllProducts] = useState([]);
   
   // Price management
   const [prices, setPrices] = useState({
@@ -38,6 +57,7 @@ function SuperAdminPage() {
     "Faculty Office",
     "ICT Centre",
   ]);
+  const [pickupPointRecords, setPickupPointRecords] = useState([]);
   const [newPickupPoint, setNewPickupPoint] = useState("");
   
   // Admin user management
@@ -127,6 +147,48 @@ function SuperAdminPage() {
   const studentCount = useMemo(() => Object.keys(verificationData.students).length, [verificationData]);
   const staffCount = useMemo(() => Object.keys(verificationData.staffs).length, [verificationData]);
 
+  const applyProducts = (products) => {
+    setAllProducts(products);
+    const bySlug = Object.fromEntries(products.map((product) => [product.slug, product]));
+    const nextPrices = {
+      studentLanyard: bySlug["student-lanyard"]?.price ?? 2500,
+      staffLanyard: bySlug["staff-lanyard"]?.price ?? 2500,
+      staffIdNew: bySlug["staff-id-new"]?.price ?? 6500,
+      staffIdRenewal: bySlug["staff-id-renewal"]?.price ?? 4500,
+    };
+    const nextAvailability = {
+      studentLanyard: bySlug["student-lanyard"]?.available ?? true,
+      staffLanyard: bySlug["staff-lanyard"]?.available ?? true,
+      staffIdNew: bySlug["staff-id-new"]?.available ?? true,
+      staffIdRenewal: bySlug["staff-id-renewal"]?.available ?? true,
+    };
+    setPrices(nextPrices);
+    setTempPrices(nextPrices);
+    setProductAvailability(nextAvailability);
+    setTempAvailability(nextAvailability);
+    saveCustomProducts(products.filter((product) => product.isCustom));
+  };
+
+  const loadAdminData = async () => {
+    if (!isBackendEnabled) return;
+    const [products, points, transactions, admins] = await Promise.all([
+      listProductsApi(),
+      listPickupPointsApi(),
+      listTransactionsApi(),
+      listAdminsApi(),
+    ]);
+
+    applyProducts(products);
+    setPickupPointRecords(points);
+    setPickupPoints(points.map((point) => point.name));
+    setSalesData(transactions);
+    if (admins.length) saveAdminsList(admins);
+  };
+
+  useEffect(() => {
+    loadAdminData();
+  }, []);
+
   // Check if current admin has permission
   const hasPermission = (permission) => {
     if (!currentAdmin) return true; // Fallback for superadmin
@@ -181,7 +243,24 @@ function SuperAdminPage() {
   };
 
   // Price management handlers
-  const handlePriceConfirm = () => {
+  const handlePriceConfirm = async () => {
+    if (isBackendEnabled) {
+      const priceUpdates = [
+        ["student-lanyard", tempPrices.studentLanyard],
+        ["staff-lanyard", tempPrices.staffLanyard],
+        ["staff-id-new", tempPrices.staffIdNew],
+        ["staff-id-renewal", tempPrices.staffIdRenewal],
+      ];
+      await Promise.all(priceUpdates.map(([slug, price]) => {
+        const product = allProducts.find((item) => item.slug === slug);
+        return product ? updateProductApi(product.id, { price: Number(price) }) : Promise.resolve(null);
+      }));
+      applyProducts(await listProductsApi());
+      setShowPriceConfirm(false);
+      showMessage("Prices updated successfully!");
+      return;
+    }
+
     setPrices({ ...tempPrices });
     setShowPriceConfirm(false);
     showMessage("Prices updated successfully!");
@@ -193,22 +272,63 @@ function SuperAdminPage() {
   };
 
   // Pickup point handlers
-  const handleAddPickupPoint = () => {
+  const handleAddPickupPoint = async () => {
     if (newPickupPoint.trim() && !pickupPoints.includes(newPickupPoint.trim())) {
+      if (isBackendEnabled) {
+        await createPickupPointApi(newPickupPoint.trim());
+        const points = await listPickupPointsApi();
+        setPickupPointRecords(points);
+        setPickupPoints(points.map((point) => point.name));
+        setNewPickupPoint("");
+        showMessage("Pickup point added successfully!");
+        return;
+      }
+
       setPickupPoints([...pickupPoints, newPickupPoint.trim()]);
       setNewPickupPoint("");
       showMessage("Pickup point added successfully!");
     }
   };
 
-  const handleDeletePickupPoint = (point) => {
+  const handleDeletePickupPoint = async (point) => {
+    if (isBackendEnabled) {
+      const record = pickupPointRecords.find((item) => item.name === point);
+      if (record) {
+        await deletePickupPointApi(record.id);
+        const points = await listPickupPointsApi();
+        setPickupPointRecords(points);
+        setPickupPoints(points.map((item) => item.name));
+      }
+      showMessage("Pickup point deleted successfully!");
+      return;
+    }
+
     setPickupPoints(pickupPoints.filter((p) => p !== point));
     showMessage("Pickup point deleted successfully!");
   };
 
   // Admin management handlers
-  const handleCreateAdmin = () => {
+  const handleCreateAdmin = async () => {
     if (newAdmin.username && newAdmin.password && selectedPermissions.length > 0) {
+      if (isBackendEnabled) {
+        const created = await createAdminApi({
+          username: newAdmin.username,
+          password: newAdmin.password,
+          role: newAdmin.role,
+          permissions: selectedPermissions,
+        });
+        if (!created) {
+          showMessage("Admin creation failed. Check password length and permissions.");
+          return;
+        }
+        saveAdminsList(await listAdminsApi());
+        setNewAdmin({ username: "", password: "", role: "Admin" });
+        setSelectedPermissions([]);
+        setShowAdminForm(false);
+        showMessage("Admin created successfully with selected permissions!");
+        return;
+      }
+
       const admin = {
         id: Date.now(),
         username: newAdmin.username,
@@ -228,8 +348,15 @@ function SuperAdminPage() {
     }
   };
 
-  const handleDeleteAdmin = (adminId) => {
+  const handleDeleteAdmin = async (adminId) => {
     if (window.confirm("Are you sure you want to delete this admin?")) {
+      if (isBackendEnabled) {
+        await deleteAdminApi(adminId);
+        saveAdminsList(await listAdminsApi());
+        showMessage("Admin deleted successfully!");
+        return;
+      }
+
       const updatedAdmins = adminsList.filter((a) => a.id !== adminId);
       saveAdminsList(updatedAdmins);
       showMessage("Admin deleted successfully!");
@@ -245,8 +372,15 @@ function SuperAdminPage() {
   };
 
   // Password change handler
-  const handleChangePassword = () => {
+  const handleChangePassword = async () => {
     if (passwordForm.new === passwordForm.confirm && passwordForm.current) {
+      if (isBackendEnabled) {
+        const changed = await changeAdminPasswordApi(passwordForm.current, passwordForm.new);
+        if (!changed) {
+          showMessage("Current password is incorrect or the new password is too short.");
+          return;
+        }
+      }
       setShowPasswordForm(false);
       setPasswordForm({ current: "", new: "", confirm: "" });
       showMessage("Password changed successfully!");
@@ -256,7 +390,24 @@ function SuperAdminPage() {
   };
 
   // Product availability handlers
-  const handleAvailabilityConfirm = () => {
+  const handleAvailabilityConfirm = async () => {
+    if (isBackendEnabled) {
+      const availabilityUpdates = [
+        ["student-lanyard", tempAvailability.studentLanyard],
+        ["staff-lanyard", tempAvailability.staffLanyard],
+        ["staff-id-new", tempAvailability.staffIdNew],
+        ["staff-id-renewal", tempAvailability.staffIdRenewal],
+      ];
+      await Promise.all(availabilityUpdates.map(([slug, available]) => {
+        const product = allProducts.find((item) => item.slug === slug);
+        return product ? setProductAvailabilityApi(product.id, available) : Promise.resolve(null);
+      }));
+      applyProducts(await listProductsApi());
+      setShowAvailabilityConfirm(false);
+      showMessage("Product availability updated successfully!");
+      return;
+    }
+
     setProductAvailability({ ...tempAvailability });
     setShowAvailabilityConfirm(false);
     showMessage("Product availability updated successfully!");
@@ -268,8 +419,27 @@ function SuperAdminPage() {
   };
 
   // Add new product handlers
-  const handleAddProduct = () => {
+  const handleAddProduct = async () => {
     if (newProduct.name.trim() && newProduct.price && Number(newProduct.price) > 0) {
+      if (isBackendEnabled) {
+        const created = await createProductApi({
+          name: newProduct.name.trim(),
+          price: Number(newProduct.price),
+          category: newProduct.category,
+          description: newProduct.description.trim(),
+          productType: "custom",
+          available: true,
+        });
+        if (!created) {
+          showMessage("Product creation failed. Please check the product details.");
+          return;
+        }
+        applyProducts(await listProductsApi());
+        setNewProduct({ name: "", price: "", category: "student", description: "" });
+        showMessage("Product added successfully!");
+        return;
+      }
+
       const product = {
         id: Date.now(),
         name: newProduct.name.trim(),
@@ -288,22 +458,44 @@ function SuperAdminPage() {
     }
   };
 
-  const handleDeleteProduct = (productId) => {
+  const handleDeleteProduct = async (productId) => {
     if (window.confirm("Are you sure you want to delete this product?")) {
+      if (isBackendEnabled) {
+        await deleteProductApi(productId);
+        applyProducts(await listProductsApi());
+        showMessage("Product deleted successfully!");
+        return;
+      }
+
       const updatedProducts = customProducts.filter((p) => p.id !== productId);
       saveCustomProducts(updatedProducts);
       showMessage("Product deleted successfully!");
     }
   };
 
-  const handleToggleProductAvailability = (productId) => {
+  const handleToggleProductAvailability = async (productId) => {
+    if (isBackendEnabled) {
+      const product = allProducts.find((p) => p.id === productId);
+      if (product) {
+        await setProductAvailabilityApi(productId, !product.available);
+        applyProducts(await listProductsApi());
+      }
+      return;
+    }
+
     const updatedProducts = customProducts.map((p) =>
       p.id === productId ? { ...p, available: !p.available } : p
     );
     saveCustomProducts(updatedProducts);
   };
 
-  const handleUpdateProductPrice = (productId, newPrice) => {
+  const handleUpdateProductPrice = async (productId, newPrice) => {
+    if (isBackendEnabled) {
+      await updateProductApi(productId, { price: Number(newPrice) });
+      applyProducts(await listProductsApi());
+      return;
+    }
+
     const updatedProducts = customProducts.map((p) =>
       p.id === productId ? { ...p, price: Number(newPrice) } : p
     );
@@ -311,7 +503,16 @@ function SuperAdminPage() {
   };
 
   // Pickup confirmation handler
-  const handleConfirmPickup = (saleId) => {
+  const handleConfirmPickup = async (saleId) => {
+    if (isBackendEnabled) {
+      const updated = await confirmPickupApi(saleId);
+      setSalesData((sales) => sales.map((sale) => (sale.id === saleId ? updated : sale)));
+      setShowPickupModal(false);
+      setSelectedUser(null);
+      showMessage("Pickup confirmed successfully!");
+      return;
+    }
+
     setSalesData(
       salesData.map((sale) =>
         sale.id === saleId
@@ -334,7 +535,20 @@ function SuperAdminPage() {
     setShowDocumentModal(true);
   };
 
-  const handleApproveDocuments = (saleId) => {
+  const handleApproveDocuments = async (saleId) => {
+    if (isBackendEnabled) {
+      const sale = salesData.find((item) => item.id === saleId);
+      const pendingDocument = sale?.documents?.find((doc) => !doc.approved);
+      if (!pendingDocument) {
+        showMessage("No pending document found for this transaction.");
+        return;
+      }
+      await approveDocumentApi(pendingDocument.id);
+      setSalesData(await listTransactionsApi());
+      showMessage("Documents approved successfully!");
+      return;
+    }
+
     setSalesData(
       salesData.map((sale) =>
         sale.id === saleId ? { ...sale, documentsApproved: true } : sale

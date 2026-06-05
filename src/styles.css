@@ -9,7 +9,12 @@
   --surface: #ffffff;
   --soft: #f6f8fc;
   --danger: #b42318;
-  font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family:
+    "Segoe UI",
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
 }
 
 * {
@@ -132,9 +137,13 @@ main {
   padding: clamp(18px, 3.2vw, 38px);
   color: #fff;
   background:
-    linear-gradient(92deg, rgba(0, 42, 92, 0.94) 0%, rgba(0, 42, 92, 0.77) 58%, rgba(23, 162, 184, 0.45) 100%),
-    url("../src/assets/heroimage.jpg") center /
-      cover;
+    linear-gradient(
+      92deg,
+      rgba(0, 42, 92, 0.94) 0%,
+      rgba(0, 42, 92, 0.77) 58%,
+      rgba(23, 162, 184, 0.45) 100%
+    ),
+    url("../src/assets/heroimage.jpg") center / cover;
 }
 
 .landing-hero h1 {
@@ -205,6 +214,35 @@ main {
 .text-action {
   font-weight: 700;
   color: var(--ui-blue-2);
+}
+
+.loading-state {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 2rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 16px 32px rgba(16, 24, 40, 0.08);
+}
+
+.loading-spinner {
+  width: 48px;
+  height: 48px;
+  border: 5px solid rgba(0, 42, 92, 0.15);
+  border-top-color: var(--ui-blue);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .two-column {
@@ -566,7 +604,6 @@ th {
     flex: 1;
   }
 }
-
 
 .modal-overlay {
   position: fixed;

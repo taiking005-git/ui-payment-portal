@@ -8,44 +8,47 @@ import StudentPurchasePage from "./pages/StudentPurchasePage";
 import StaffPurchasePage from "./pages/StaffPurchasePage";
 import AdminLoginPage from "./pages/AdminLoginPage";
 import SuperAdminPage from "./pages/SuperAdminPage";
+import { CatalogProvider } from "./context/CatalogContext";
 
 function App() {
   return (
-    <Layout>
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/verify/:role" element={<VerifyPage />} />
+    <CatalogProvider>
+      <Layout>
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/verify/:role" element={<VerifyPage />} />
 
-        <Route
-          path="/purchase/student"
-          element={
-            <VerifiedRoute role="student">
-              <StudentPurchasePage />
-            </VerifiedRoute>
-          }
-        />
-        <Route
-          path="/purchase/staff"
-          element={
-            <VerifiedRoute role="staff">
-              <StaffPurchasePage />
-            </VerifiedRoute>
-          }
-        />
+          <Route
+            path="/purchase/student"
+            element={
+              <VerifiedRoute role="student">
+                <StudentPurchasePage />
+              </VerifiedRoute>
+            }
+          />
+          <Route
+            path="/purchase/staff"
+            element={
+              <VerifiedRoute role="staff">
+                <StaffPurchasePage />
+              </VerifiedRoute>
+            }
+          />
 
-        <Route path="/admin/login" element={<AdminLoginPage />} />
-        <Route
-          path="/admin/dashboard"
-          element={
-            <AdminRoute>
-              <SuperAdminPage />
-            </AdminRoute>
-          }
-        />
+          <Route path="/admin/login" element={<AdminLoginPage />} />
+          <Route
+            path="/admin/dashboard"
+            element={
+              <AdminRoute>
+                <SuperAdminPage />
+              </AdminRoute>
+            }
+          />
 
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </Layout>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Layout>
+    </CatalogProvider>
   );
 }
 
