@@ -4,6 +4,7 @@ import { useCatalog } from "../context/CatalogContext";
 
 function HomePage() {
   const { products, isLoading, error } = useCatalog();
+  const { isAdminLoggedIn } = useAuth();
 
   // Filter available custom products by category
   const availableCustomProducts = (products || []).filter(
@@ -17,9 +18,15 @@ function HomePage() {
         <h1>Student and Staff Identity Purchase Access</h1>
         <p>Please select appropriate products for purchase</p>
         <div className="hero-actions">
-          <Link className="secondary-action hero-btn" to="/admin/login">
-            Login
-          </Link>
+          {isAdminLoggedIn ? (
+            <Link className="secondary-action hero-btn" to="/admin/dashboard">
+              Admin Dashboard
+            </Link>
+          ) : (
+            <Link className="secondary-action hero-btn" to="/admin/login">
+              Login
+            </Link>
+          )}
         </div>
       </div>
 

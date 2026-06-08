@@ -1,16 +1,7 @@
-import {
-  Children,
-  createContext,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
-import { read, utils } from "xlsx";
-import { isBackendEnabled } from "../api/config";
+import { createContext, useContext, useEffect, useState } from "react";
 import { getCatalogApi } from "../api/catalogApi";
 
-const CatalogContext = createContext();
+const CatalogContext = createContext(null);
 
 export const CatalogProvider = ({ children }) => {
   const [products, setProducts] = useState([]);

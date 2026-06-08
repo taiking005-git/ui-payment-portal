@@ -1,4 +1,4 @@
-import { buildApiUrl, isBackendEnabled } from "./config";
+import { buildApiUrl } from "./config";
 
 export const AUTH_TOKEN_KEY = "ui_admin_token";
 
@@ -27,10 +27,6 @@ export function unwrapApiData(payload) {
 }
 
 export async function apiRequest(path, options = {}) {
-  if (!isBackendEnabled) {
-    return { ok: false, disabled: true, status: 0, data: null };
-  }
-
   try {
     const token = getAuthToken();
     const response = await fetch(buildApiUrl(path), {

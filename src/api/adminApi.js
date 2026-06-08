@@ -133,3 +133,8 @@ export async function downloadSalesReportApi(category) {
   const response = await apiRequest(`/admin/reports/sales?${qs.toString()}`);
   return response;
 }
+
+export async function getVerificationStatsApi() {
+  const response = await apiRequest("/admin/verification-stats");
+  return response.ok ? unwrapApiData(response.data) : { studentCount: 0, staffCount: 0 };
+}

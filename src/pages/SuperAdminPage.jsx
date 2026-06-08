@@ -16,23 +16,26 @@ import {
   listTransactionsApi,
   setProductAvailabilityApi,
   updateProductApi,
+  getVerificationStatsApi,
 } from "../api/adminApi";
-import { isBackendEnabled } from "../api/config";
 import { useAuth } from "../context/AuthContext";
 
 function SuperAdminPage() {
   const navigate = useNavigate();
   const { 
-    verificationData, 
     uploadVerificationFiles, 
-    resetVerificationData, 
     adminLogout, 
-    customProducts, 
-    saveCustomProducts,
-    adminsList,
-    saveAdminsList,
     currentAdmin,
   } = useAuth();
+
+  const handleLogout = async () => {
+    try {
+      await adminLogout();
+      navigate("/admin/login");
+    } catch (error) {
+      console.error("Logout failed:", error);
+    }
+  };
   
   // State management
   const [activeTab, setActiveTab] = useState("dashboard");
@@ -42,21 +45,12 @@ function SuperAdminPage() {
   const [allProducts, setAllProducts] = useState([]);
   
   // Price management
-  const [prices, setPrices] = useState({
-    studentLanyard: 2500,
-    staffLanyard: 2500,
-    staffIdNew: 6500,
-    staffIdRenewal: 4500,
-  });
+  const [prices, setPrices] = useState({});
   const [tempPrices, setTempPrices] = useState({ ...prices });
   const [showPriceConfirm, setShowPriceConfirm] = useState(false);
   
   // Pickup points management
-  const [pickupPoints, setPickupPoints] = useState([
-    "Student Affairs Division",
-    "Faculty Office",
-    "ICT Centre",
-  ]);
+  const [pickupPoints, setPickupPoints] = useState([]);
   const [pickupPointRecords, setPickupPointRecords] = useState([]);
   const [newPickupPoint, setNewPickupPoint] = useState("");
   
@@ -83,36 +77,7 @@ function SuperAdminPage() {
   const [passwordForm, setPasswordForm] = useState({ current: "", new: "", confirm: "" });
   
   // Sales and reports
-  const [salesData, setSalesData] = useState([
-    {
-      id: 1,
-      name: "John Doe",
-      idNumber: "123456",
-      phone: "08012345678",
-      email: "john@example.com",
-      category: "student",
-      productType: "lanyard",
-      amount: 2500,
-      purchaseDate: "2026-06-01",
-      pickupConfirmed: false,
-      pickupDate: null,
-      documents: ["passport.jpg", "id-card.jpg"],
-    },
-    {
-      id: 2,
-      name: "Jane Smith",
-      idNumber: "PF789",
-      phone: "08098765432",
-      email: "jane@example.com",
-      category: "staff",
-      productType: "card",
-      amount: 6500,
-      purchaseDate: "2026-06-02",
-      pickupConfirmed: false,
-      pickupDate: null,
-      documents: ["passport.jpg"],
-    },
-  ]);
+  const [salesData, setSalesData] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterCategory, setFilterCategory] = useState("all");
   const [filterProductType, setFilterProductType] = useState("all");
@@ -144,8 +109,12 @@ function SuperAdminPage() {
     description: "",
   });
 
-  const studentCount = useMemo(() => Object.keys(verificationData.students).length, [verificationData]);
-  const staffCount = useMemo(() => Object.keys(verificationData.staffs).length, [verificationData]);
+  const [stats, setStats] = useState({ studentCount: 0, staffCount: 0 });
+  const [adminsList, setAdminsList] = useState([]);
+  const [customProducts, setCustomProducts] = useState([]);
+
+  const studentCount = stats.studentCount;
+  const staffCount = stats.staffCount;
 
   const applyProducts = (products) => {
     setAllProducts(products);
@@ -166,23 +135,24 @@ function SuperAdminPage() {
     setTempPrices(nextPrices);
     setProductAvailability(nextAvailability);
     setTempAvailability(nextAvailability);
-    saveCustomProducts(products.filter((product) => product.isCustom));
+    setCustomProducts(products.filter((product) => product.isCustom));
   };
 
   const loadAdminData = async () => {
-    if (!isBackendEnabled) return;
-    const [products, points, transactions, admins] = await Promise.all([
+    const [products, points, transactions, admins, verificationStats] = await Promise.all([
       listProductsApi(),
       listPickupPointsApi(),
       listTransactionsApi(),
       listAdminsApi(),
+      getVerificationStatsApi(),
     ]);
 
     applyProducts(products);
     setPickupPointRecords(points);
     setPickupPoints(points.map((point) => point.name));
     setSalesData(transactions);
-    if (admins.length) saveAdminsList(admins);
+    setAdminsList(admins);
+    setStats(verificationStats || { studentCount: 0, staffCount: 0 });
   };
 
   useEffect(() => {
@@ -192,8 +162,9 @@ function SuperAdminPage() {
   // Check if current admin has permission
   const hasPermission = (permission) => {
     if (!currentAdmin) return true; // Fallback for superadmin
-    if (currentAdmin.permissions.includes("all")) return true;
-    return currentAdmin.permissions.includes(permission);
+    const permissions = currentAdmin.permissions ?? [];
+    if (permissions.includes("all")) return true;
+    return permissions.includes(permission);
   };
 
   // Get available tabs based on permissions
@@ -213,6 +184,92 @@ function SuperAdminPage() {
     return tabs;
   }, [currentAdmin]);
 
+  // Filtered sales for the Sales tab
+  const filteredSales = useMemo(() => {
+    return salesData.filter((sale) => {
+      const term = searchTerm.toLowerCase();
+      const matchesSearch =
+        !term ||
+        sale.name?.toLowerCase().includes(term) ||
+        sale.idNumber?.toLowerCase().includes(term) ||
+        sale.phone?.toLowerCase().includes(term) ||
+        sale.email?.toLowerCase().includes(term);
+      const matchesCategory =
+        filterCategory === "all" || sale.category === filterCategory;
+      const matchesType =
+        filterProductType === "all" || sale.productType === filterProductType;
+      return matchesSearch && matchesCategory && matchesType;
+    });
+  }, [salesData, searchTerm, filterCategory, filterProductType]);
+
+  // Filtered sales for the Confirm Pickup tab (only unconfirmed)
+  const filteredPickupSales = useMemo(() => {
+    return salesData.filter((sale) => {
+      if (sale.pickupConfirmed) return false;
+      const term = pickupSearchTerm.toLowerCase();
+      const matchesSearch =
+        !term ||
+        sale.name?.toLowerCase().includes(term) ||
+        sale.idNumber?.toLowerCase().includes(term) ||
+        sale.phone?.toLowerCase().includes(term) ||
+        sale.email?.toLowerCase().includes(term);
+      const matchesCategory =
+        pickupFilterCategory === "all" || sale.category === pickupFilterCategory;
+      return matchesSearch && matchesCategory;
+    });
+  }, [salesData, pickupSearchTerm, pickupFilterCategory]);
+
+  // Toggle a permission in the new-admin form
+  const handleTogglePermission = (permId) => {
+    setSelectedPermissions((prev) =>
+      prev.includes(permId)
+        ? prev.filter((p) => p !== permId)
+        : [...prev, permId],
+    );
+  };
+
+  // Generate and download a CSV sales report
+  const handleGenerateReport = async () => {
+    try {
+      const token = localStorage.getItem("ui_admin_token");
+      const qs = new URLSearchParams({ format: "csv" });
+      if (filterCategory !== "all") qs.set("category", filterCategory);
+      if (filterProductType !== "all")
+        qs.set(
+          "productType",
+          filterProductType === "card" ? "id_card" : filterProductType,
+        );
+      const url = `${(import.meta.env.VITE_API_BASE_URL || "").trim()}/admin/reports/sales?${qs.toString()}`;
+      const response = await fetch(url, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "text/csv,application/json",
+        },
+      });
+      if (!response.ok) {
+        showMessage("Failed to generate report. Please try again.");
+        return;
+      }
+      const blob = await response.blob();
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "sales-report.csv";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(link.href);
+    } catch {
+      showMessage("Report generation failed. Please try again.");
+    }
+  };
+
+  // Clear verification records (no-op with info message — backend manages records)
+  const resetVerificationData = () => {
+    showMessage(
+      "Verification records are managed by the backend. Upload new files to replace existing records.",
+    );
+  };
+
   // Helper function to show message modal
   const showMessage = (msg) => {
     setMessage(msg);
@@ -231,9 +288,14 @@ function SuperAdminPage() {
     setIsUploading(true);
     try {
       const parsed = await uploadVerificationFiles(files);
-      showMessage(
-        `Verification records updated successfully!\nStudents: ${Object.keys(parsed.students).length}\nStaff: ${Object.keys(parsed.staffs).length}`
-      );
+      if (!parsed) {
+        showMessage("Upload failed. The server could not process the file(s). Please check the format and try again.");
+        return;
+      }
+      // Refresh verification stats after a successful upload
+      const updatedStats = await getVerificationStatsApi();
+      setStats(updatedStats || { studentCount: 0, staffCount: 0 });
+      showMessage("Verification records uploaded successfully! The backend has processed the files.");
     } catch {
       showMessage("Upload failed. Please ensure files are valid .xlsx/.xls/.csv documents.");
     } finally {
@@ -244,24 +306,17 @@ function SuperAdminPage() {
 
   // Price management handlers
   const handlePriceConfirm = async () => {
-    if (isBackendEnabled) {
-      const priceUpdates = [
-        ["student-lanyard", tempPrices.studentLanyard],
-        ["staff-lanyard", tempPrices.staffLanyard],
-        ["staff-id-new", tempPrices.staffIdNew],
-        ["staff-id-renewal", tempPrices.staffIdRenewal],
-      ];
-      await Promise.all(priceUpdates.map(([slug, price]) => {
-        const product = allProducts.find((item) => item.slug === slug);
-        return product ? updateProductApi(product.id, { price: Number(price) }) : Promise.resolve(null);
-      }));
-      applyProducts(await listProductsApi());
-      setShowPriceConfirm(false);
-      showMessage("Prices updated successfully!");
-      return;
-    }
-
-    setPrices({ ...tempPrices });
+    const priceUpdates = [
+      ["student-lanyard", tempPrices.studentLanyard],
+      ["staff-lanyard", tempPrices.staffLanyard],
+      ["staff-id-new", tempPrices.staffIdNew],
+      ["staff-id-renewal", tempPrices.staffIdRenewal],
+    ];
+    await Promise.all(priceUpdates.map(([slug, price]) => {
+      const product = allProducts.find((item) => item.slug === slug);
+      return product ? updateProductApi(product.id, { price: Number(price) }) : Promise.resolve(null);
+    }));
+    applyProducts(await listProductsApi());
     setShowPriceConfirm(false);
     showMessage("Prices updated successfully!");
   };
@@ -274,71 +329,40 @@ function SuperAdminPage() {
   // Pickup point handlers
   const handleAddPickupPoint = async () => {
     if (newPickupPoint.trim() && !pickupPoints.includes(newPickupPoint.trim())) {
-      if (isBackendEnabled) {
-        await createPickupPointApi(newPickupPoint.trim());
-        const points = await listPickupPointsApi();
-        setPickupPointRecords(points);
-        setPickupPoints(points.map((point) => point.name));
-        setNewPickupPoint("");
-        showMessage("Pickup point added successfully!");
-        return;
-      }
-
-      setPickupPoints([...pickupPoints, newPickupPoint.trim()]);
+      await createPickupPointApi(newPickupPoint.trim());
+      const points = await listPickupPointsApi();
+      setPickupPointRecords(points);
+      setPickupPoints(points.map((point) => point.name));
       setNewPickupPoint("");
       showMessage("Pickup point added successfully!");
     }
   };
 
   const handleDeletePickupPoint = async (point) => {
-    if (isBackendEnabled) {
-      const record = pickupPointRecords.find((item) => item.name === point);
-      if (record) {
-        await deletePickupPointApi(record.id);
-        const points = await listPickupPointsApi();
-        setPickupPointRecords(points);
-        setPickupPoints(points.map((item) => item.name));
-      }
-      showMessage("Pickup point deleted successfully!");
-      return;
+    const record = pickupPointRecords.find((item) => item.name === point);
+    if (record) {
+      await deletePickupPointApi(record.id);
+      const points = await listPickupPointsApi();
+      setPickupPointRecords(points);
+      setPickupPoints(points.map((item) => item.name));
     }
-
-    setPickupPoints(pickupPoints.filter((p) => p !== point));
     showMessage("Pickup point deleted successfully!");
   };
 
   // Admin management handlers
   const handleCreateAdmin = async () => {
     if (newAdmin.username && newAdmin.password && selectedPermissions.length > 0) {
-      if (isBackendEnabled) {
-        const created = await createAdminApi({
-          username: newAdmin.username,
-          password: newAdmin.password,
-          role: newAdmin.role,
-          permissions: selectedPermissions,
-        });
-        if (!created) {
-          showMessage("Admin creation failed. Check password length and permissions.");
-          return;
-        }
-        saveAdminsList(await listAdminsApi());
-        setNewAdmin({ username: "", password: "", role: "Admin" });
-        setSelectedPermissions([]);
-        setShowAdminForm(false);
-        showMessage("Admin created successfully with selected permissions!");
-        return;
-      }
-
-      const admin = {
-        id: Date.now(),
+      const created = await createAdminApi({
         username: newAdmin.username,
-        password: newAdmin.password, // In production, this should be hashed
+        password: newAdmin.password,
         role: newAdmin.role,
         permissions: selectedPermissions,
-        createdAt: new Date().toISOString().split("T")[0],
-      };
-      const updatedAdmins = [...adminsList, admin];
-      saveAdminsList(updatedAdmins);
+      });
+      if (!created) {
+        showMessage("Admin creation failed. Check password length and permissions.");
+        return;
+      }
+      setAdminsList(await listAdminsApi());
       setNewAdmin({ username: "", password: "", role: "Admin" });
       setSelectedPermissions([]);
       setShowAdminForm(false);
@@ -350,36 +374,19 @@ function SuperAdminPage() {
 
   const handleDeleteAdmin = async (adminId) => {
     if (window.confirm("Are you sure you want to delete this admin?")) {
-      if (isBackendEnabled) {
-        await deleteAdminApi(adminId);
-        saveAdminsList(await listAdminsApi());
-        showMessage("Admin deleted successfully!");
-        return;
-      }
-
-      const updatedAdmins = adminsList.filter((a) => a.id !== adminId);
-      saveAdminsList(updatedAdmins);
+      await deleteAdminApi(adminId);
+      setAdminsList(await listAdminsApi());
       showMessage("Admin deleted successfully!");
-    }
-  };
-
-  const handleTogglePermission = (permissionId) => {
-    if (selectedPermissions.includes(permissionId)) {
-      setSelectedPermissions(selectedPermissions.filter(p => p !== permissionId));
-    } else {
-      setSelectedPermissions([...selectedPermissions, permissionId]);
     }
   };
 
   // Password change handler
   const handleChangePassword = async () => {
     if (passwordForm.new === passwordForm.confirm && passwordForm.current) {
-      if (isBackendEnabled) {
-        const changed = await changeAdminPasswordApi(passwordForm.current, passwordForm.new);
-        if (!changed) {
-          showMessage("Current password is incorrect or the new password is too short.");
-          return;
-        }
+      const changed = await changeAdminPasswordApi(passwordForm.current, passwordForm.new);
+      if (!changed) {
+        showMessage("Current password is incorrect or the new password is too short.");
+        return;
       }
       setShowPasswordForm(false);
       setPasswordForm({ current: "", new: "", confirm: "" });
@@ -391,24 +398,17 @@ function SuperAdminPage() {
 
   // Product availability handlers
   const handleAvailabilityConfirm = async () => {
-    if (isBackendEnabled) {
-      const availabilityUpdates = [
-        ["student-lanyard", tempAvailability.studentLanyard],
-        ["staff-lanyard", tempAvailability.staffLanyard],
-        ["staff-id-new", tempAvailability.staffIdNew],
-        ["staff-id-renewal", tempAvailability.staffIdRenewal],
-      ];
-      await Promise.all(availabilityUpdates.map(([slug, available]) => {
-        const product = allProducts.find((item) => item.slug === slug);
-        return product ? setProductAvailabilityApi(product.id, available) : Promise.resolve(null);
-      }));
-      applyProducts(await listProductsApi());
-      setShowAvailabilityConfirm(false);
-      showMessage("Product availability updated successfully!");
-      return;
-    }
-
-    setProductAvailability({ ...tempAvailability });
+    const availabilityUpdates = [
+      ["student-lanyard", tempAvailability.studentLanyard],
+      ["staff-lanyard", tempAvailability.staffLanyard],
+      ["staff-id-new", tempAvailability.staffIdNew],
+      ["staff-id-renewal", tempAvailability.staffIdRenewal],
+    ];
+    await Promise.all(availabilityUpdates.map(([slug, available]) => {
+      const product = allProducts.find((item) => item.slug === slug);
+      return product ? setProductAvailabilityApi(product.id, available) : Promise.resolve(null);
+    }));
+    applyProducts(await listProductsApi());
     setShowAvailabilityConfirm(false);
     showMessage("Product availability updated successfully!");
   };
@@ -421,36 +421,19 @@ function SuperAdminPage() {
   // Add new product handlers
   const handleAddProduct = async () => {
     if (newProduct.name.trim() && newProduct.price && Number(newProduct.price) > 0) {
-      if (isBackendEnabled) {
-        const created = await createProductApi({
-          name: newProduct.name.trim(),
-          price: Number(newProduct.price),
-          category: newProduct.category,
-          description: newProduct.description.trim(),
-          productType: "custom",
-          available: true,
-        });
-        if (!created) {
-          showMessage("Product creation failed. Please check the product details.");
-          return;
-        }
-        applyProducts(await listProductsApi());
-        setNewProduct({ name: "", price: "", category: "student", description: "" });
-        showMessage("Product added successfully!");
-        return;
-      }
-
-      const product = {
-        id: Date.now(),
+      const created = await createProductApi({
         name: newProduct.name.trim(),
         price: Number(newProduct.price),
         category: newProduct.category,
         description: newProduct.description.trim(),
+        productType: "custom",
         available: true,
-        createdAt: new Date().toISOString().split("T")[0],
-      };
-      const updatedProducts = [...customProducts, product];
-      saveCustomProducts(updatedProducts);
+      });
+      if (!created) {
+        showMessage("Product creation failed. Please check the product details.");
+        return;
+      }
+      applyProducts(await listProductsApi());
       setNewProduct({ name: "", price: "", category: "student", description: "" });
       showMessage("Product added successfully!");
     } else {
@@ -460,69 +443,34 @@ function SuperAdminPage() {
 
   const handleDeleteProduct = async (productId) => {
     if (window.confirm("Are you sure you want to delete this product?")) {
-      if (isBackendEnabled) {
-        await deleteProductApi(productId);
-        applyProducts(await listProductsApi());
-        showMessage("Product deleted successfully!");
-        return;
-      }
-
-      const updatedProducts = customProducts.filter((p) => p.id !== productId);
-      saveCustomProducts(updatedProducts);
+      await deleteProductApi(productId);
+      applyProducts(await listProductsApi());
       showMessage("Product deleted successfully!");
     }
   };
 
   const handleToggleProductAvailability = async (productId) => {
-    if (isBackendEnabled) {
-      const product = allProducts.find((p) => p.id === productId);
-      if (product) {
-        await setProductAvailabilityApi(productId, !product.available);
-        applyProducts(await listProductsApi());
-      }
-      return;
+    const product = allProducts.find((p) => p.id === productId);
+    if (product) {
+      await setProductAvailabilityApi(productId, !product.available);
+      applyProducts(await listProductsApi());
     }
-
-    const updatedProducts = customProducts.map((p) =>
-      p.id === productId ? { ...p, available: !p.available } : p
-    );
-    saveCustomProducts(updatedProducts);
   };
 
   const handleUpdateProductPrice = async (productId, newPrice) => {
-    if (isBackendEnabled) {
-      await updateProductApi(productId, { price: Number(newPrice) });
-      applyProducts(await listProductsApi());
-      return;
-    }
-
-    const updatedProducts = customProducts.map((p) =>
-      p.id === productId ? { ...p, price: Number(newPrice) } : p
-    );
-    saveCustomProducts(updatedProducts);
+    await updateProductApi(productId, { price: Number(newPrice) });
+    applyProducts(await listProductsApi());
   };
 
   // Pickup confirmation handler
   const handleConfirmPickup = async (saleId) => {
-    if (isBackendEnabled) {
-      const updated = await confirmPickupApi(saleId);
-      setSalesData((sales) => sales.map((sale) => (sale.id === saleId ? updated : sale)));
-      setShowPickupModal(false);
-      setSelectedUser(null);
-      showMessage("Pickup confirmed successfully!");
+    const updated = await confirmPickupApi(saleId);
+    if (!updated) {
+      showMessage("Failed to confirm pickup. Please try again.");
       return;
     }
-
-    setSalesData(
-      salesData.map((sale) =>
-        sale.id === saleId
-          ? {
-              ...sale,
-              pickupConfirmed: true,
-              pickupDate: new Date().toISOString(),
-            }
-          : sale
-      )
+    setSalesData((sales) =>
+      sales.map((sale) => (sale.id === saleId ? updated : sale)),
     );
     setShowPickupModal(false);
     setSelectedUser(null);
@@ -536,103 +484,17 @@ function SuperAdminPage() {
   };
 
   const handleApproveDocuments = async (saleId) => {
-    if (isBackendEnabled) {
-      const sale = salesData.find((item) => item.id === saleId);
-      const pendingDocument = sale?.documents?.find((doc) => !doc.approved);
-      if (!pendingDocument) {
-        showMessage("No pending document found for this transaction.");
-        return;
-      }
-      await approveDocumentApi(pendingDocument.id);
-      setSalesData(await listTransactionsApi());
-      showMessage("Documents approved successfully!");
+    const approved = await approveDocumentApi(saleId);
+    if (!approved) {
+      showMessage("Failed to approve documents. Please try again.");
       return;
     }
-
-    setSalesData(
-      salesData.map((sale) =>
-        sale.id === saleId ? { ...sale, documentsApproved: true } : sale
-      )
+    setSalesData((sales) =>
+      sales.map((sale) =>
+        sale.id === saleId ? { ...sale, documentsApproved: true } : sale,
+      ),
     );
     showMessage("Documents approved successfully!");
-  };
-
-  // Filtered sales data
-  const filteredSales = useMemo(() => {
-    return salesData.filter((sale) => {
-      const matchesSearch =
-        sale.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        sale.idNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        sale.phone.includes(searchTerm) ||
-        sale.email.toLowerCase().includes(searchTerm.toLowerCase());
-
-      const matchesCategory = filterCategory === "all" || sale.category === filterCategory;
-      const matchesProduct = filterProductType === "all" || sale.productType === filterProductType;
-
-      return matchesSearch && matchesCategory && matchesProduct;
-    });
-  }, [salesData, searchTerm, filterCategory, filterProductType]);
-
-  // Filtered pickup data
-  const filteredPickupSales = useMemo(() => {
-    return salesData.filter((sale) => {
-      const matchesSearch =
-        sale.name.toLowerCase().includes(pickupSearchTerm.toLowerCase()) ||
-        sale.idNumber.toLowerCase().includes(pickupSearchTerm.toLowerCase()) ||
-        sale.phone.includes(pickupSearchTerm) ||
-        sale.email.toLowerCase().includes(pickupSearchTerm.toLowerCase());
-
-      const matchesCategory = pickupFilterCategory === "all" || sale.category === pickupFilterCategory;
-
-      return matchesSearch && matchesCategory && !sale.pickupConfirmed;
-    });
-  }, [salesData, pickupSearchTerm, pickupFilterCategory]);
-
-  // Generate report handler
-  const handleGenerateReport = () => {
-    const reportCategory = prompt("Select category: all, student, staff, lanyard, or card");
-    if (!reportCategory) return;
-
-    let reportData = salesData;
-    if (reportCategory === "student") {
-      reportData = salesData.filter((s) => s.category === "student");
-    } else if (reportCategory === "staff") {
-      reportData = salesData.filter((s) => s.category === "staff");
-    } else if (reportCategory === "lanyard") {
-      reportData = salesData.filter((s) => s.productType === "lanyard");
-    } else if (reportCategory === "card") {
-      reportData = salesData.filter((s) => s.productType === "card");
-    }
-
-    const csv = [
-      ["Name", "ID Number", "Phone", "Email", "Category", "Product", "Amount", "Purchase Date", "Pickup Confirmed"],
-      ...reportData.map((s) => [
-        s.name,
-        s.idNumber,
-        s.phone,
-        s.email,
-        s.category,
-        s.productType,
-        s.amount,
-        s.purchaseDate,
-        s.pickupConfirmed ? "Yes" : "No",
-      ]),
-    ]
-      .map((row) => row.join(","))
-      .join("\n");
-
-    const blob = new Blob([csv], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `report-${reportCategory}-${new Date().toISOString().split("T")[0]}.csv`;
-    a.click();
-    showMessage("Report generated successfully!");
-  };
-
-  const handleLogout = () => {
-    adminLogout();
-    navigate("/");
   };
 
   return (
@@ -845,8 +707,8 @@ function SuperAdminPage() {
                           <td>
                             <input
                               type="number"
-                              value={product.price}
-                              onChange={(e) => handleUpdateProductPrice(product.id, e.target.value)}
+                              defaultValue={product.price}
+                              id={`custom-price-${product.id}`}
                               style={{ width: "120px", minHeight: "36px" }}
                             />
                           </td>
@@ -855,7 +717,10 @@ function SuperAdminPage() {
                             <button
                               className="secondary-action compact"
                               type="button"
-                              onClick={() => showMessage("Price updated successfully!")}
+                              onClick={() => {
+                                const input = document.getElementById(`custom-price-${product.id}`);
+                                if (input) handleUpdateProductPrice(product.id, input.value);
+                              }}
                             >
                               Update
                             </button>
@@ -894,9 +759,9 @@ function SuperAdminPage() {
             <div style={{ marginTop: "24px" }}>
               <h3>Current Pickup Points</h3>
               <ul style={{ listStyle: "none", padding: 0 }}>
-                {pickupPoints.map((point, index) => (
+                {pickupPoints.map((point) => (
                   <li
-                    key={index}
+                    key={point}
                     style={{
                       display: "flex",
                       justifyContent: "space-between",

@@ -1,14 +1,20 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
 function AdminLoginPage() {
   const navigate = useNavigate();
-  const { adminLogin } = useAuth();
+  const { adminLogin, isAdminLoggedIn } = useAuth();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    if (isAdminLoggedIn) {
+      navigate("/admin/dashboard", { replace: true });
+    }
+  }, [isAdminLoggedIn, navigate]);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
