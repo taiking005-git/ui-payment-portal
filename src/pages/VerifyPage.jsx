@@ -75,7 +75,7 @@ function VerifyPage() {
 
         <Button
           variant="primary"
-          className="primary-action"
+          className=""
           type="submit"
           disabled={isProcessing}
         >
