@@ -58,7 +58,7 @@ export async function initializeRemitaPayment(paymentData) {
 export function submitRemitaForm(remitaForm) {
   remitaForm = remitaForm?.remitaForm || remitaForm;
 
-  console.log(remitaForm);
+  // console.log(remitaForm);
 
   if (!remitaForm?.action || !remitaForm?.fields) {
     throw new Error("Invalid Remita form payload.");
@@ -78,6 +78,15 @@ export function submitRemitaForm(remitaForm) {
 
   document.body.appendChild(form);
   form.submit();
+}
+
+export function continueRemitaPayment(paymentResponse) {
+  if (paymentResponse?.remitaForm) {
+    submitRemitaForm(paymentResponse.remitaForm);
+    return true;
+  }
+
+  return false;
 }
 
 /**

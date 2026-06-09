@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import Button from "../components/Button";
 import { Link, useSearchParams } from "react-router-dom";
 import { verifyRemitaPayment } from "../api/paymentApi";
 
@@ -7,25 +8,29 @@ const RESULT_COPY = {
     label: "Payment confirmed",
     tone: "success",
     title: "Your payment was successful",
-    message: "Your Remita payment has been confirmed and your request is now in the processing queue.",
+    message:
+      "Your Remita payment has been confirmed and your request is now in the processing queue.",
   },
   failed: {
     label: "Payment failed",
     tone: "danger",
     title: "Payment could not be completed",
-    message: "Remita returned a failed response. No successful payment was recorded for this request.",
+    message:
+      "Remita returned a failed response. No successful payment was recorded for this request.",
   },
   cancelled: {
     label: "Payment cancelled",
     tone: "warning",
     title: "Payment was cancelled",
-    message: "The payment session ended before confirmation. You can start a fresh payment when ready.",
+    message:
+      "The payment session ended before confirmation. You can start a fresh payment when ready.",
   },
   pending: {
     label: "Payment pending",
     tone: "pending",
     title: "We are confirming your payment",
-    message: "Remita has not returned a final payment status yet. You can refresh this page shortly.",
+    message:
+      "Remita has not returned a final payment status yet. You can refresh this page shortly.",
   },
 };
 
@@ -34,7 +39,13 @@ function getTransaction(data) {
 }
 
 function getStatus(data, fallback) {
-  return data?.status || data?.paymentStatus || data?.transaction?.paymentStatus || fallback || "pending";
+  return (
+    data?.status ||
+    data?.paymentStatus ||
+    data?.transaction?.paymentStatus ||
+    fallback ||
+    "pending"
+  );
 }
 
 function formatAmount(value) {
@@ -96,17 +107,25 @@ export default function PaymentPage() {
   const status = getStatus(payment, redirectStatus);
   const copy = RESULT_COPY[status] || RESULT_COPY.pending;
   const remita = transaction.remita || {};
-  const statusCode = payment?.statusCode || searchParams.get("statusCode") || remita.statusCode;
-  const errorCode = payment?.errorCode || searchParams.get("errorCode") || remita.errorCode;
+  const statusCode =
+    payment?.statusCode || searchParams.get("statusCode") || remita.statusCode;
+  const errorCode =
+    payment?.errorCode || searchParams.get("errorCode") || remita.errorCode;
   const rrr = payment?.rrr || searchParams.get("rrr") || transaction.rrr;
 
   const details = useMemo(
     () => [
       ["Reference", transaction.transactionId || reference],
       ["RRR", rrr || "Not issued"],
-      ["Amount", transaction.amount ? formatAmount(transaction.amount) : "Not available"],
+      [
+        "Amount",
+        transaction.amount ? formatAmount(transaction.amount) : "Not available",
+      ],
       ["Status code", statusCode || "Not available"],
-      ["Gateway code", payment?.gatewayCode || remita.gatewayCode || "Not available"],
+      [
+        "Gateway code",
+        payment?.gatewayCode || remita.gatewayCode || "Not available",
+      ],
       ["Error code", errorCode || "None"],
     ],
     [errorCode, payment, reference, remita, rrr, statusCode, transaction],
@@ -119,7 +138,10 @@ export default function PaymentPage() {
           <span className="result-mark pending" />
           <p className="eyebrow">Payment processing</p>
           <h2>Checking Remita status</h2>
-          <p className="helper">Please wait while we confirm the latest payment status for this transaction.</p>
+          <p className="helper">
+            Please wait while we confirm the latest payment status for this
+            transaction.
+          </p>
           <div className="loading-spinner" />
         </div>
       </section>
@@ -147,7 +169,9 @@ export default function PaymentPage() {
   return (
     <section className="payment-result-shell">
       <article className={`payment-result-panel ${copy.tone}`}>
-        <span className={`result-mark ${copy.tone}`}>{copy.tone === "success" ? "✓" : copy.tone === "danger" ? "!" : ""}</span>
+        <span className={`result-mark ${copy.tone}`}>
+          {copy.tone === "success" ? "✓" : copy.tone === "danger" ? "!" : ""}
+        </span>
         <p className="eyebrow">{copy.label}</p>
         <h2>{copy.title}</h2>
         <p className="helper">{copy.message}</p>
@@ -161,11 +185,16 @@ export default function PaymentPage() {
           ))}
         </div>
 
-        {remita.statusMessage && <p className="gateway-message">{remita.statusMessage}</p>}
+        {remita.statusMessage && (
+          <p className="gateway-message">{remita.statusMessage}</p>
+        )}
 
         <div className="inline-actions">
           {status === "completed" && (
-            <Link className="secondary-action" to={`/payment/receipt?reference=${encodeURIComponent(reference)}`}>
+            <Link
+              className="secondary-action"
+              to={`/payment/receipt?reference=${encodeURIComponent(reference)}`}
+            >
               View receipt
             </Link>
           )}
@@ -174,9 +203,14 @@ export default function PaymentPage() {
               Start again
             </Link>
           )}
-          <button className="ghost-action compact" type="button" onClick={() => window.location.reload()}>
+          <Button
+            variant="secondary"
+            className="ghost-action compact"
+            type="button"
+            onClick={() => window.location.reload()}
+          >
             Refresh status
-          </button>
+          </Button>
         </div>
       </article>
     </section>

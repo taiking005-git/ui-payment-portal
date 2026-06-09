@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import Button from "../components/Button";
 import { useNavigate } from "react-router-dom";
 import {
   approveDocumentApi,
@@ -766,27 +767,34 @@ function SuperAdminPage() {
 
         <nav className="admin-sidebar-menu">
           {availableTabs.map((tab) => (
-            <button
+            <Button
               key={tab.id}
+              variant="secondary"
               className={`admin-menu-item ${activeTab === tab.id ? "active" : ""}`}
               onClick={() => setActiveTab(tab.id)}
             >
               {tab.label}
-            </button>
+            </Button>
           ))}
         </nav>
 
-        <button
+        <Button
+          variant="secondary"
           className="ghost-action"
           type="button"
           onClick={() => setShowPasswordForm(true)}
           disabled={isLoadingData}
         >
           Change Password
-        </button>
-        <button className="ghost-action" type="button" onClick={handleLogout}>
+        </Button>
+        <Button
+          variant="secondary"
+          className="ghost-action"
+          type="button"
+          onClick={handleLogout}
+        >
           Logout
-        </button>
+        </Button>
       </aside>
 
       <main className="admin-dashboard-content">
@@ -819,8 +827,9 @@ function SuperAdminPage() {
             <p>Welcome to the UI Identity Products Portal Admin Dashboard</p>
 
             <div className="dashboard-metrics-grid">
-              <button
+              <Button
                 type="button"
+                variant="secondary"
                 className="metric-card"
                 onClick={() => setActiveTab("sales")}
               >
@@ -835,10 +844,11 @@ function SuperAdminPage() {
                   )}
                 </strong>
                 <small>Click to view sales report</small>
-              </button>
+              </Button>
 
-              <button
+              <Button
                 type="button"
+                variant="secondary"
                 className="metric-card"
                 onClick={() => setActiveTab("confirm-pickup")}
               >
@@ -847,10 +857,11 @@ function SuperAdminPage() {
                   {salesData.filter((s) => !s.pickupConfirmed).length}
                 </strong>
                 <small>Click to confirm pickups</small>
-              </button>
+              </Button>
 
-              <button
+              <Button
                 type="button"
+                variant="secondary"
                 className="metric-card"
                 onClick={() => setActiveTab("documents")}
               >
@@ -859,17 +870,18 @@ function SuperAdminPage() {
                   {salesData.filter((s) => !s.documentsApproved).length}
                 </strong>
                 <small>Click to review documents</small>
-              </button>
+              </Button>
 
-              <button
+              <Button
                 type="button"
+                variant="secondary"
                 className="metric-card"
                 onClick={() => setActiveTab("upload")}
               >
                 <span>Verified Records</span>
                 <strong>{studentCount + staffCount}</strong>
                 <small>Click to upload more records</small>
-              </button>
+              </Button>
             </div>
 
             <div style={{ marginTop: "24px" }}>
@@ -931,13 +943,14 @@ function SuperAdminPage() {
                   Staff
                 </span>
               </div>
-              <button
+              <Button
+                variant="secondary"
                 className="secondary-action compact"
                 type="button"
                 onClick={resetVerificationData}
               >
                 Clear uploaded records
-              </button>
+              </Button>
             </div>
           </article>
         )}
@@ -1006,14 +1019,15 @@ function SuperAdminPage() {
                 />
               </label>
 
-              <button
+              <Button
+                variant="primary"
                 className="primary-action"
                 type="button"
                 onClick={() => setShowPriceConfirm(true)}
                 disabled={loadingStates.priceConfirm}
               >
                 {loadingStates.priceConfirm ? "Saving…" : "Save Default Prices"}
-              </button>
+              </Button>
             </div>
 
             {customProducts.length > 0 && (
@@ -1045,7 +1059,8 @@ function SuperAdminPage() {
                             {product.category}
                           </td>
                           <td>
-                            <button
+                            <Button
+                              variant="secondary"
                               className="secondary-action compact"
                               type="button"
                               onClick={() => {
@@ -1063,7 +1078,7 @@ function SuperAdminPage() {
                               {loadingStates.updateProductPrice
                                 ? "Updating…"
                                 : "Update"}
-                            </button>
+                            </Button>
                           </td>
                         </tr>
                       ))}
@@ -1091,14 +1106,15 @@ function SuperAdminPage() {
                   placeholder="Enter pickup point name"
                 />
               </label>
-              <button
+              <Button
+                variant="primary"
                 className="primary-action"
                 type="button"
                 onClick={handleAddPickupPoint}
                 disabled={loadingStates.addPickup}
               >
                 {loadingStates.addPickup ? "Adding…" : "Add Pickup Point"}
-              </button>
+              </Button>
             </div>
 
             <div style={{ marginTop: "24px" }}>
@@ -1119,7 +1135,8 @@ function SuperAdminPage() {
                     }}
                   >
                     <span>{point}</span>
-                    <button
+                    <Button
+                      variant="secondary"
                       className="ghost-action compact"
                       type="button"
                       onClick={() => handleDeletePickupPoint(point)}
@@ -1127,7 +1144,7 @@ function SuperAdminPage() {
                       style={{ minHeight: "32px", color: "#b42318" }}
                     >
                       {loadingStates.deletePickup ? "Deleting…" : "Delete"}
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>
@@ -1141,14 +1158,15 @@ function SuperAdminPage() {
             <h2>User Management</h2>
             <p>Create and manage admin users with specific permissions</p>
 
-            <button
+            <Button
+              variant="primary"
               className="primary-action"
               type="button"
               onClick={() => setShowAdminForm(!showAdminForm)}
               style={{ marginBottom: "16px" }}
             >
               {showAdminForm ? "Cancel" : "Create New Admin"}
-            </button>
+            </Button>
 
             {showAdminForm && (
               <div
@@ -1221,7 +1239,8 @@ function SuperAdminPage() {
                   </div>
                 </div>
 
-                <button
+                <Button
+                  variant="primary"
                   className="primary-action"
                   type="button"
                   onClick={handleCreateAdmin}
@@ -1229,7 +1248,7 @@ function SuperAdminPage() {
                   style={{ marginTop: "16px" }}
                 >
                   {loadingStates.createAdmin ? "Creating…" : "Create Admin"}
-                </button>
+                </Button>
               </div>
             )}
 
@@ -1266,7 +1285,8 @@ function SuperAdminPage() {
                       <td>{admin.createdAt}</td>
                       <td>
                         {admin.username !== "superadmin" && (
-                          <button
+                          <Button
+                            variant="secondary"
                             className="ghost-action compact"
                             type="button"
                             onClick={() => handleDeleteAdmin(admin.id)}
@@ -1274,7 +1294,7 @@ function SuperAdminPage() {
                             style={{ color: "#b42318" }}
                           >
                             {loadingStates.deleteAdmin ? "Deleting…" : "Delete"}
-                          </button>
+                          </Button>
                         )}
                       </td>
                     </tr>

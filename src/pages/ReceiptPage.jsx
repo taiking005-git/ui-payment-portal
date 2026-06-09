@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import Button from "../components/Button";
 import { Link, useSearchParams } from "react-router-dom";
 import { verifyRemitaPayment } from "../api/paymentApi";
 
@@ -7,13 +8,15 @@ const STATUS_CONTENT = {
     tone: "success",
     eyebrow: "Official receipt",
     title: "Payment receipt",
-    message: "This receipt confirms that your Remita payment was completed successfully.",
+    message:
+      "This receipt confirms that your Remita payment was completed successfully.",
   },
   failed: {
     tone: "danger",
     eyebrow: "Payment failed",
     title: "Payment was not completed",
-    message: "This transaction was not successful. Use the details below when contacting support.",
+    message:
+      "This transaction was not successful. Use the details below when contacting support.",
   },
   cancelled: {
     tone: "warning",
@@ -25,7 +28,8 @@ const STATUS_CONTENT = {
     tone: "pending",
     eyebrow: "Payment pending",
     title: "Payment is still pending",
-    message: "The payment has not been fully confirmed. Refresh after a short while.",
+    message:
+      "The payment has not been fully confirmed. Refresh after a short while.",
   },
 };
 
@@ -40,7 +44,13 @@ function formatAmount(value) {
 }
 
 function resolveStatus(payload, fallback) {
-  return payload?.transaction?.paymentStatus || payload?.paymentStatus || payload?.status || fallback || "pending";
+  return (
+    payload?.transaction?.paymentStatus ||
+    payload?.paymentStatus ||
+    payload?.status ||
+    fallback ||
+    "pending"
+  );
 }
 
 export default function ReceiptPage() {
@@ -94,22 +104,36 @@ export default function ReceiptPage() {
   const status = resolveStatus(payment, fallbackStatus);
   const content = STATUS_CONTENT[status] || STATUS_CONTENT.pending;
   const rrr = payment?.rrr || searchParams.get("rrr") || transaction.rrr;
-  const statusCode = payment?.statusCode || searchParams.get("statusCode") || remita.statusCode;
-  const errorCode = payment?.errorCode || searchParams.get("errorCode") || remita.errorCode;
+  const statusCode =
+    payment?.statusCode || searchParams.get("statusCode") || remita.statusCode;
+  const errorCode =
+    payment?.errorCode || searchParams.get("errorCode") || remita.errorCode;
 
   const receiptRows = useMemo(
     () => [
       ["Name", transaction.name || profile.name || "Not available"],
-      ["ID number", transaction.idNumber || profile.idNumber || "Not available"],
+      [
+        "ID number",
+        transaction.idNumber || profile.idNumber || "Not available",
+      ],
       ["Category", transaction.category || profile.userType || "Not available"],
-      ["Product", transaction.product?.name || transaction.productType || "Not available"],
-      ["Amount", transaction.amount ? formatAmount(transaction.amount) : "Not available"],
+      [
+        "Product",
+        transaction.product?.name || transaction.productType || "Not available",
+      ],
+      [
+        "Amount",
+        transaction.amount ? formatAmount(transaction.amount) : "Not available",
+      ],
       ["Reference", transaction.transactionId || reference || "Not available"],
       ["RRR", rrr || "Not issued"],
       ["Status", status],
       ["Status code", statusCode || "Not available"],
       ["Error code", errorCode || "None"],
-      ["Date", transaction.paidAt || transaction.purchaseDate || "Not available"],
+      [
+        "Date",
+        transaction.paidAt || transaction.purchaseDate || "Not available",
+      ],
     ],
     [errorCode, profile, reference, rrr, status, statusCode, transaction],
   );
@@ -147,7 +171,13 @@ export default function ReceiptPage() {
   return (
     <section className="payment-result-shell">
       <article className={`payment-result-panel ${content.tone}`}>
-        <span className={`result-mark ${content.tone}`}>{content.tone === "success" ? "✓" : content.tone === "danger" ? "!" : ""}</span>
+        <span className={`result-mark ${content.tone}`}>
+          {content.tone === "success"
+            ? "✓"
+            : content.tone === "danger"
+              ? "!"
+              : ""}
+        </span>
         <p className="eyebrow">{content.eyebrow}</p>
         <h2>{content.title}</h2>
         <p className="helper">{content.message}</p>
@@ -158,7 +188,11 @@ export default function ReceiptPage() {
               <strong>University of Ibadan</strong>
               <span>Payment Portal</span>
             </div>
-            <span className={`status-pill ${status === "completed" ? "approved" : "failed"}`}>{status}</span>
+            <span
+              className={`status-pill ${status === "completed" ? "approved" : "failed"}`}
+            >
+              {status}
+            </span>
           </div>
 
           <div className="receipt-table">
@@ -171,12 +205,19 @@ export default function ReceiptPage() {
           </div>
         </div>
 
-        {remita.statusMessage && <p className="gateway-message">{remita.statusMessage}</p>}
+        {remita.statusMessage && (
+          <p className="gateway-message">{remita.statusMessage}</p>
+        )}
 
         <div className="inline-actions">
-          <button className="secondary-action" type="button" onClick={() => window.print()}>
+          <Button
+            variant="secondary"
+            className="secondary-action"
+            type="button"
+            onClick={() => window.print()}
+          >
             Print receipt
-          </button>
+          </Button>
           <Link className="ghost-action compact" to="/">
             Return home
           </Link>

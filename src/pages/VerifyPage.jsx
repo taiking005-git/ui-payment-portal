@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Button from "../components/Button";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
@@ -72,13 +73,14 @@ function VerifyPage() {
 
         {error && <p className="form-error">{error}</p>}
 
-        <button
+        <Button
+          variant="primary"
           className="primary-action"
           type="submit"
           disabled={isProcessing}
         >
           {isProcessing ? "Verifying..." : "Verify and Continue"}
-        </button>
+        </Button>
       </form>
     </article>
   );

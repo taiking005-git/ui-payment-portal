@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Button from "../components/Button";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
@@ -71,9 +72,14 @@ function AdminLoginPage() {
 
         {error && <p className="form-error">{error}</p>}
 
-        <button className="primary-action" type="submit" disabled={isLoading}>
+        <Button
+          variant="primary"
+          className="primary-action"
+          type="submit"
+          disabled={isLoading}
+        >
           {isLoading ? "Logging in..." : "Login"}
-        </button>
+        </Button>
       </form>
     </article>
   );
