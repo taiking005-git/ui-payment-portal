@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import Button from "./Button";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   continueRemitaPayment,
   initializeRemitaPayment,
@@ -37,6 +37,42 @@ function getCardModeValue(product, cardMode) {
   );
 }
 
+function findSelectionBySlug(products, slug) {
+  if (!slug) return null;
+
+  for (const product of products) {
+    if (product.slug === slug) {
+      return {
+        productKey: product.key,
+        cardMode: product.cardModes?.[0]?.value || "",
+      };
+    }
+
+    const mode = product.cardModes?.find((item) => item.slug === slug);
+    if (mode) {
+      return {
+        productKey: product.key,
+        cardMode: mode.value,
+      };
+    }
+  }
+
+  return null;
+}
+
+function toCatalogProductConfig(product) {
+  return {
+    key: product.slug,
+    label: product.name,
+    summaryLabel: product.name,
+    slug: product.slug,
+    productType: product.productType || product.type || product.slug,
+    pickupNote:
+      product.pickupNote ||
+      "Your purchase will be processed after payment confirmation.",
+  };
+}
+
 function VerifiedUserCard({ title, fields }) {
   return (
     <div className="verified-card">
@@ -64,14 +100,20 @@ function PurchaseFlow({
   buildDescription,
 }) {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { verifiedUser, clearVerifiedUser } = useAuth();
   const firstProduct = products[0];
   const firstCardMode = firstProduct?.cardModes?.[0]?.value || "";
+  const selectedProductSlug = searchParams.get("product");
+  const initialSelection = findSelectionBySlug(products, selectedProductSlug);
   const [selectedProductKey, setSelectedProductKey] = useState(
-    firstProduct.key,
+    initialSelection?.productKey || firstProduct.key,
   );
-  const [cardMode, setCardMode] = useState(firstCardMode);
+  const [cardMode, setCardMode] = useState(
+    initialSelection?.cardMode || firstCardMode,
+  );
   const [prices, setPrices] = useState({});
+  const [catalogProducts, setCatalogProducts] = useState([]);
   const [pickupPoint, setPickupPoint] = useState(defaultPickupPoint);
   const [pickupPoints, setPickupPoints] = useState([]);
   const [paid, setPaid] = useState(false);
@@ -87,11 +129,28 @@ function PurchaseFlow({
   const userEmail = profile.email || "";
   const userPhone = profile.phone || "";
 
+  const purchaseProducts = useMemo(() => {
+    const selection = findSelectionBySlug(products, selectedProductSlug);
+    if (selection || !selectedProductSlug) {
+      return products;
+    }
+
+    const catalogProduct = catalogProducts.find(
+      (product) => product.slug === selectedProductSlug,
+    );
+
+    if (!catalogProduct) {
+      return products;
+    }
+
+    return [...products, toCatalogProductConfig(catalogProduct)];
+  }, [catalogProducts, products, selectedProductSlug]);
+
   const selectedProduct = useMemo(
     () =>
-      products.find((product) => product.key === selectedProductKey) ||
+      purchaseProducts.find((product) => product.key === selectedProductKey) ||
       firstProduct,
-    [firstProduct, products, selectedProductKey],
+    [firstProduct, purchaseProducts, selectedProductKey],
   );
 
   const selectedSlug = getProductSlug(selectedProduct, cardMode);
@@ -131,6 +190,7 @@ function PurchaseFlow({
           (catalog.products || []).map((item) => [item.slug, item.price]),
         );
         setPrices(bySlug);
+        setCatalogProducts(catalog.products || []);
 
         if (includePickupPoint) {
           const points =
@@ -155,9 +215,27 @@ function PurchaseFlow({
   }, [defaultPickupPoint, includePickupPoint]);
 
   useEffect(() => {
-    const nextMode = selectedProduct?.cardModes?.[0]?.value || "";
-    setCardMode(nextMode);
-  }, [selectedProduct]);
+    const selection = findSelectionBySlug(purchaseProducts, selectedProductSlug);
+    if (!selection) return;
+
+    setSelectedProductKey(selection.productKey);
+    setCardMode(selection.cardMode);
+  }, [purchaseProducts, selectedProductSlug]);
+
+  useEffect(() => {
+    if (!selectedProduct?.cardModes?.length) {
+      setCardMode("");
+      return;
+    }
+
+    const hasCurrentMode = selectedProduct.cardModes.some(
+      (mode) => mode.value === cardMode,
+    );
+
+    if (!hasCurrentMode) {
+      setCardMode(selectedProduct.cardModes[0].value);
+    }
+  }, [cardMode, selectedProduct]);
 
   const handlePay = async () => {
     setPaymentError("");
@@ -278,7 +356,7 @@ function PurchaseFlow({
             {paymentError && <p className="form-error">{paymentError}</p>}
             {paymentMessage && <p className="form-success">{paymentMessage}</p>}
 
-            {products.length > 1 && (
+            {purchaseProducts.length > 1 && (
               <label>
                 Purchase type
                 <select
@@ -287,7 +365,7 @@ function PurchaseFlow({
                     setSelectedProductKey(event.target.value)
                   }
                 >
-                  {products.map((product) => (
+                  {purchaseProducts.map((product) => (
                     <option key={product.key} value={product.key}>
                       {product.label}
                     </option>

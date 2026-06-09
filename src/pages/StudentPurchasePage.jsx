@@ -4,14 +4,14 @@ function StudentPurchasePage() {
   return (
     <PurchaseFlow
       eyebrow="Student purchase"
-      title="UI Branded Lanyard"
+      title="Confirm purchase"
       userType="student"
       fallbackName="Student"
       idField="matricNumber"
       idLabel="Matric Number"
       profileFields={[{ label: "Department", key: "department" }]}
       includePickupPoint
-      defaultPickupPoint="Student Affairs Division"
+      defaultPickupPoint=""
       products={[
         {
           key: "lanyard",
@@ -23,7 +23,9 @@ function StudentPurchasePage() {
             "Your lanyard will be ready for pickup after payment confirmation.",
         },
       ]}
-      buildDescription={({ idNumber }) => `UI Student Lanyard - ${idNumber}`}
+      buildDescription={({ summaryLabel, idNumber }) =>
+        `UI ${summaryLabel} - ${idNumber}`
+      }
     />
   );
 }

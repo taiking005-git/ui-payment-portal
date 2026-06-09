@@ -1,10 +1,11 @@
 import { useState } from "react";
 import Button from "../components/Button";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
 function VerifyPage() {
   const { role } = useParams();
+  const location = useLocation();
   const navigate = useNavigate();
   const { verifyIdentity } = useAuth();
   const [inputValue, setInputValue] = useState("");
@@ -46,7 +47,9 @@ function VerifyPage() {
         return;
       }
 
-      navigate(isStudent ? "/purchase/student" : "/purchase/staff");
+      navigate(
+        `${isStudent ? "/purchase/student" : "/purchase/staff"}${location.search}`,
+      );
     } finally {
       setIsProcessing(false);
     }

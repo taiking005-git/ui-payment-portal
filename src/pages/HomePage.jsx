@@ -40,8 +40,12 @@ function getPurchaseLabel(category) {
   return "Purchase";
 }
 
-function getVerifyRoute(category) {
-  return `/verify/${category === "both" ? "student" : category}`;
+function getVerifyRoute(product) {
+  const role =
+    product.category === "staff" || product.slug?.startsWith("staff-")
+      ? "staff"
+      : "student";
+  return `/verify/${role}?product=${encodeURIComponent(product.slug)}`;
 }
 
 function getProductAsset(product) {
@@ -170,7 +174,7 @@ function HomePage() {
                       <span>{formatCurrency(product.price)}</span>
                       <Link
                         className="btn btn--primary portal-purchase-btn"
-                        to={getVerifyRoute(product.category)}
+                        to={getVerifyRoute(product)}
                       >
                         {getPurchaseLabel(product.category)}
                       </Link>
@@ -203,8 +207,8 @@ function HomePage() {
             <div>
               <h4>Quick Processing</h4>
               <p>
-                ID cards are typically ready for collection within 3-5 working
-                days of purchase.
+                ID cards and accessories are typically ready for collection
+                within 3-5 working days of purchase.
               </p>
             </div>
           </article>
@@ -214,10 +218,7 @@ function HomePage() {
             </span>
             <div>
               <h4>Direct Support</h4>
-              <p>
-                Encountering issues? Contact the Identity Management Office for
-                assistance.
-              </p>
+              <p>Encountering issues? Contact ITeMS for assistance.</p>
             </div>
           </article>
         </div>

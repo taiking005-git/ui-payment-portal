@@ -43,12 +43,12 @@ function HomeNavigation({ query, onQueryChange }) {
             <a href="#products" onClick={closeMenu}>
               Products
             </a>
-            <a href="#orders" onClick={closeMenu}>
+            {/* <a href="#orders" onClick={closeMenu}>
               My Orders
-            </a>
-            <a href="#support" onClick={closeMenu}>
+            </a> */}
+            {/* <a href="#support" onClick={closeMenu}>
               Support
-            </a>
+            </a> */}
           </div>
 
           <label className="portal-search">

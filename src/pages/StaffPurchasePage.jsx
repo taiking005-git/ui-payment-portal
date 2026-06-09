@@ -4,7 +4,7 @@ function StaffPurchasePage() {
   return (
     <PurchaseFlow
       eyebrow="Staff purchase"
-      title="Lanyard and ID processing"
+      title="Confirm purchase"
       userType="staff"
       fallbackName="Staff"
       idField="pfNumber"
