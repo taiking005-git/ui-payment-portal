@@ -8,6 +8,8 @@ import StudentPurchasePage from "./pages/StudentPurchasePage";
 import StaffPurchasePage from "./pages/StaffPurchasePage";
 import AdminLoginPage from "./pages/AdminLoginPage";
 import SuperAdminPage from "./pages/SuperAdminPage";
+import PaymentPage from "./pages/PaymentPage";
+import ReceiptPage from "./pages/ReceiptPage";
 import { CatalogProvider } from "./context/CatalogContext";
 
 function App() {
@@ -44,6 +46,10 @@ function App() {
               </AdminRoute>
             }
           />
+
+          <Route path="/payment/processing" element={<PaymentPage />} />
+          <Route path="/payment/receipt" element={<ReceiptPage />} />
+          <Route path="/payment/failed" element={<ReceiptPage />} />
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

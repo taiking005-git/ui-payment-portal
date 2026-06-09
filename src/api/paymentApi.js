@@ -16,39 +16,68 @@ import { apiRequest, unwrapApiData } from "./httpClient";
 export async function initializeRemitaPayment(paymentData) {
   try {
     // This will be implemented by backend developer
-    const response = await apiRequest("/api/payment/initialize", {
+    const response = await apiRequest("/payment/initialize", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
       body: JSON.stringify(paymentData),
     });
-    
-    if (response.ok && response.data) {
-      const data = unwrapApiData(response.data);
+
+    // console.log(paymentData);
+
+    if (!response.ok || !response.data) {
       return {
-        success: response.data.success ?? true,
-        ...(data || {}),
+        success: false,
+        message: response.data?.message || "Payment initialization failed.",
       };
     }
-    
-    // Fallback for development/testing
+
+    const data = unwrapApiData(response.data);
+
     return {
-      success: true,
-      rrr: `RRR${Date.now()}`, // Mock RRR (Remita Retrieval Reference)
-      paymentUrl: null, // Backend will provide actual Remita payment URL
-      message: "Payment initialized. Awaiting backend API integration.",
+      success: response.data.success ?? true,
+      rrr: data?.rrr ?? null,
+      transactionId: data?.transactionId,
+      paymentUrl: data?.paymentUrl,
+      gatewayUrl: data?.gatewayUrl,
+      remitaForm: data?.remitaForm,
+      transaction: data?.transaction,
+      message: response.data.message || "Payment initialized successfully.",
     };
   } catch (error) {
-    console.error("Payment initialization failed:", error);
-    // Fallback for development/testing
+    // console.error("Payment initialization failed:", error);
+
     return {
-      success: true,
-      rrr: `RRR${Date.now()}`, // Mock RRR (Remita Retrieval Reference)
-      paymentUrl: null, // Backend will provide actual Remita payment URL
-      message: "Payment initialized. Awaiting backend API integration.",
+      success: false,
+      message: "Payment initialization failed. Please try again.",
     };
   }
+}
+
+export function submitRemitaForm(remitaForm) {
+  remitaForm = remitaForm?.remitaForm || remitaForm;
+
+  console.log(remitaForm);
+
+  if (!remitaForm?.action || !remitaForm?.fields) {
+    throw new Error("Invalid Remita form payload.");
+  }
+  const form = document.createElement("form");
+  form.method = remitaForm.method || "POST";
+  form.action = remitaForm.action;
+  form.style.display = "none";
+
+  Object.entries(remitaForm.fields).forEach(([name, value]) => {
+    const input = document.createElement("input");
+    input.type = "hidden";
+    input.name = name;
+    input.value = value ?? "";
+    form.appendChild(input);
+  });
+
+  document.body.appendChild(form);
+  form.submit();
 }
 
 /**
@@ -56,32 +85,31 @@ export async function initializeRemitaPayment(paymentData) {
  * @param {string} rrr - Remita Retrieval Reference
  * @returns {Promise<Object>} Payment verification response
  */
-export async function verifyRemitaPayment(rrr) {
+export async function verifyRemitaPayment(reference) {
   try {
-    // This will be implemented by backend developer
-    const response = await apiRequest(`/api/payment/verify/${rrr}`);
-    
+    const response = await apiRequest(`/payment/verify/${reference}`);
+
     if (response.ok && response.data) {
       const data = unwrapApiData(response.data);
+
       return {
         success: response.data.success ?? true,
         ...(data || {}),
       };
     }
-    
-    // Fallback for development/testing
+
     return {
       success: false,
       status: "pending",
-      message: "Payment verification awaiting backend API integration.",
+      message: "Payment verification failed.",
     };
   } catch (error) {
     console.error("Payment verification failed:", error);
-    // Fallback for development/testing
+
     return {
       success: false,
       status: "pending",
-      message: "Payment verification awaiting backend API integration.",
+      message: "Payment verification failed. Please try again.",
     };
   }
 }
@@ -93,12 +121,12 @@ export async function verifyRemitaPayment(rrr) {
  */
 export async function getPaymentHistory(idNumber) {
   try {
-    const response = await apiRequest(`/api/payment/history/${idNumber}`);
-    
+    const response = await apiRequest(`/payment/history/${idNumber}`);
+
     if (response.ok && response.data) {
       return unwrapApiData(response.data);
     }
-    
+
     return [];
   } catch (error) {
     console.error("Failed to fetch payment history:", error);
@@ -107,37 +135,40 @@ export async function getPaymentHistory(idNumber) {
 }
 
 /**
- * Submit payment with additional details
- * @param {Object} paymentDetails - Complete payment information including pickup point
- * @returns {Promise<Object>} Submission response
- */
-export async function submitPaymentDetails(paymentDetails) {
-  try {
-    const response = await apiRequest("/api/payment/submit", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(paymentDetails),
-    });
-    
-    if (response.ok && response.data) {
-      const data = unwrapApiData(response.data);
-      return {
-        success: response.data.success ?? true,
-        ...(data || {}),
-      };
-    }
-    
-    return {
-      success: false,
-      message: "Payment submission failed. Please try again.",
-    };
-  } catch (error) {
-    console.error("Payment submission failed:", error);
-    return {
-      success: false,
-      message: "Payment submission failed. Please try again.",
-    };
-  }
-}
+//  * Submit payment with additional details
+//  * @param {Object} paymentDetails - Complete payment information including pickup point
+//  * @returns {Promise<Object>} Submission response
+//  */
+// export async function submitPaymentDetails(paymentDetails) {
+//   try {
+//     const response = await apiRequest("/api/payment/submit", {
+//       method: "POST",
+//       headers: {
+//         "Content-Type": "application/json",
+//       },
+//       body: JSON.stringify(paymentDetails),
+//     });
+
+//     if (response.ok && response.data) {
+//       const data = unwrapApiData(response.data);
+//       return {
+//         success: response.data.success ?? true,
+//         ...(data || {}),
+//       };
+//     }
+
+//     return {
+//       success: false,
+//       message: "Payment submission failed. Please try again.",
+//     };
+//   } catch (error) {
+//     console.error("Payment submission failed:", error);
+//     return {
+//       success: false,
+//       message: "Payment submission failed. Please try again.",
+//     };
+//   }
+// }
+// export async function submitPaymentDetails(paymentDetails) {
+//   return initializeRemitaPayment(paymentDetails);
+// }

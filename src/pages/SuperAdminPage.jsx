@@ -20,13 +20,47 @@ import {
 } from "../api/adminApi";
 import { useAuth } from "../context/AuthContext";
 
+const getMessageDetails = (message) => {
+  const text = message.toLowerCase();
+
+  if (
+    text.includes("failed") ||
+    text.includes("incorrect") ||
+    text.includes("do not match") ||
+    text.includes("please fill") ||
+    text.includes("invalid")
+  ) {
+    return {
+      tone: "danger",
+      title: "Action needed",
+      icon: "!",
+      actionLabel: "Review",
+    };
+  }
+
+  if (
+    text.includes("managed by the backend") ||
+    text.includes("please ensure")
+  ) {
+    return {
+      tone: "warning",
+      title: "Please note",
+      icon: "i",
+      actionLabel: "Got it",
+    };
+  }
+
+  return {
+    tone: "success",
+    title: "Completed",
+    icon: "✓",
+    actionLabel: "Done",
+  };
+};
+
 function SuperAdminPage() {
   const navigate = useNavigate();
-  const { 
-    uploadVerificationFiles, 
-    adminLogout, 
-    currentAdmin,
-  } = useAuth();
+  const { uploadVerificationFiles, adminLogout, currentAdmin } = useAuth();
 
   const handleLogout = async () => {
     try {
@@ -36,29 +70,57 @@ function SuperAdminPage() {
       console.error("Logout failed:", error);
     }
   };
-  
+
   // State management
   const [activeTab, setActiveTab] = useState("dashboard");
   const [message, setMessage] = useState("");
   const [showMessageModal, setShowMessageModal] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [isLoadingData, setIsLoadingData] = useState(true);
   const [allProducts, setAllProducts] = useState([]);
-  
+
+  // Loading states for async operations
+  const [loadingStates, setLoadingStates] = useState({
+    priceConfirm: false,
+    addPickup: false,
+    deletePickup: false,
+    createAdmin: false,
+    deleteAdmin: false,
+    changePassword: false,
+    availabilityConfirm: false,
+    generateReport: false,
+    confirmPickup: false,
+    approveDocuments: false,
+    addProduct: false,
+    deleteProduct: false,
+    toggleProductAvailability: false,
+    updateProductPrice: false,
+  });
+
+  const updateLoadingState = (key, value) => {
+    setLoadingStates((prev) => ({ ...prev, [key]: value }));
+  };
+  const messageDetails = getMessageDetails(message);
+
   // Price management
   const [prices, setPrices] = useState({});
   const [tempPrices, setTempPrices] = useState({ ...prices });
   const [showPriceConfirm, setShowPriceConfirm] = useState(false);
-  
+
   // Pickup points management
   const [pickupPoints, setPickupPoints] = useState([]);
   const [pickupPointRecords, setPickupPointRecords] = useState([]);
   const [newPickupPoint, setNewPickupPoint] = useState("");
-  
+
   // Admin user management
-  const [newAdmin, setNewAdmin] = useState({ username: "", password: "", role: "Admin" });
+  const [newAdmin, setNewAdmin] = useState({
+    username: "",
+    password: "",
+    role: "Admin",
+  });
   const [showAdminForm, setShowAdminForm] = useState(false);
   const [selectedPermissions, setSelectedPermissions] = useState([]);
-  
+
   // Available permissions
   const availablePermissions = [
     { id: "upload", label: "Upload Excel Records" },
@@ -71,26 +133,30 @@ function SuperAdminPage() {
     { id: "pickup", label: "Pickup Points" },
     { id: "admins", label: "User Management" },
   ];
-  
+
   // Password change
   const [showPasswordForm, setShowPasswordForm] = useState(false);
-  const [passwordForm, setPasswordForm] = useState({ current: "", new: "", confirm: "" });
-  
+  const [passwordForm, setPasswordForm] = useState({
+    current: "",
+    new: "",
+    confirm: "",
+  });
+
   // Sales and reports
   const [salesData, setSalesData] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterCategory, setFilterCategory] = useState("all");
   const [filterProductType, setFilterProductType] = useState("all");
-  
+
   // Document review
   const [selectedUser, setSelectedUser] = useState(null);
   const [showDocumentModal, setShowDocumentModal] = useState(false);
-  
+
   // Pickup confirmation
   const [showPickupModal, setShowPickupModal] = useState(false);
   const [pickupSearchTerm, setPickupSearchTerm] = useState("");
   const [pickupFilterCategory, setPickupFilterCategory] = useState("all");
-  
+
   // Product availability
   const [productAvailability, setProductAvailability] = useState({
     studentLanyard: true,
@@ -98,7 +164,9 @@ function SuperAdminPage() {
     staffIdNew: true,
     staffIdRenewal: true,
   });
-  const [tempAvailability, setTempAvailability] = useState({ ...productAvailability });
+  const [tempAvailability, setTempAvailability] = useState({
+    ...productAvailability,
+  });
   const [showAvailabilityConfirm, setShowAvailabilityConfirm] = useState(false);
 
   // Add new product
@@ -118,7 +186,9 @@ function SuperAdminPage() {
 
   const applyProducts = (products) => {
     setAllProducts(products);
-    const bySlug = Object.fromEntries(products.map((product) => [product.slug, product]));
+    const bySlug = Object.fromEntries(
+      products.map((product) => [product.slug, product]),
+    );
     const nextPrices = {
       studentLanyard: bySlug["student-lanyard"]?.price ?? 2500,
       staffLanyard: bySlug["staff-lanyard"]?.price ?? 2500,
@@ -139,20 +209,29 @@ function SuperAdminPage() {
   };
 
   const loadAdminData = async () => {
-    const [products, points, transactions, admins, verificationStats] = await Promise.all([
-      listProductsApi(),
-      listPickupPointsApi(),
-      listTransactionsApi(),
-      listAdminsApi(),
-      getVerificationStatsApi(),
-    ]);
+    try {
+      setIsLoadingData(true);
+      const [products, points, transactions, admins, verificationStats] =
+        await Promise.all([
+          listProductsApi(),
+          listPickupPointsApi(),
+          listTransactionsApi(),
+          listAdminsApi(),
+          getVerificationStatsApi(),
+        ]);
 
-    applyProducts(products);
-    setPickupPointRecords(points);
-    setPickupPoints(points.map((point) => point.name));
-    setSalesData(transactions);
-    setAdminsList(admins);
-    setStats(verificationStats || { studentCount: 0, staffCount: 0 });
+      applyProducts(products);
+      setPickupPointRecords(points);
+      setPickupPoints(points.map((point) => point.name));
+      setSalesData(transactions);
+      setAdminsList(admins);
+      setStats(verificationStats || { studentCount: 0, staffCount: 0 });
+    } catch (error) {
+      console.error("Failed to load admin data:", error);
+      showMessage("Failed to load dashboard data. Please refresh the page.");
+    } finally {
+      setIsLoadingData(false);
+    }
   };
 
   useEffect(() => {
@@ -170,17 +249,26 @@ function SuperAdminPage() {
   // Get available tabs based on permissions
   const availableTabs = useMemo(() => {
     const tabs = [{ id: "dashboard", label: "Dashboard Overview" }];
-    
-    if (hasPermission("upload")) tabs.push({ id: "upload", label: "Upload Excel Records" });
-    if (hasPermission("sales")) tabs.push({ id: "sales", label: "View Sales & Reports" });
-    if (hasPermission("confirm-pickup")) tabs.push({ id: "confirm-pickup", label: "Confirm Pickup" });
-    if (hasPermission("documents")) tabs.push({ id: "documents", label: "Review Documents" });
-    if (hasPermission("add-product")) tabs.push({ id: "add-product", label: "Add New Product" });
-    if (hasPermission("prices")) tabs.push({ id: "prices", label: "Set Prices" });
-    if (hasPermission("availability")) tabs.push({ id: "availability", label: "Product Availability" });
-    if (hasPermission("pickup")) tabs.push({ id: "pickup", label: "Pickup Points" });
-    if (hasPermission("admins")) tabs.push({ id: "admins", label: "User Management" });
-    
+
+    if (hasPermission("upload"))
+      tabs.push({ id: "upload", label: "Upload Excel Records" });
+    if (hasPermission("sales"))
+      tabs.push({ id: "sales", label: "View Sales & Reports" });
+    if (hasPermission("confirm-pickup"))
+      tabs.push({ id: "confirm-pickup", label: "Confirm Pickup" });
+    if (hasPermission("documents"))
+      tabs.push({ id: "documents", label: "Review Documents" });
+    if (hasPermission("add-product"))
+      tabs.push({ id: "add-product", label: "Add New Product" });
+    if (hasPermission("prices"))
+      tabs.push({ id: "prices", label: "Set Prices" });
+    if (hasPermission("availability"))
+      tabs.push({ id: "availability", label: "Product Availability" });
+    if (hasPermission("pickup"))
+      tabs.push({ id: "pickup", label: "Pickup Points" });
+    if (hasPermission("admins"))
+      tabs.push({ id: "admins", label: "User Management" });
+
     return tabs;
   }, [currentAdmin]);
 
@@ -214,7 +302,8 @@ function SuperAdminPage() {
         sale.phone?.toLowerCase().includes(term) ||
         sale.email?.toLowerCase().includes(term);
       const matchesCategory =
-        pickupFilterCategory === "all" || sale.category === pickupFilterCategory;
+        pickupFilterCategory === "all" ||
+        sale.category === pickupFilterCategory;
       return matchesSearch && matchesCategory;
     });
   }, [salesData, pickupSearchTerm, pickupFilterCategory]);
@@ -231,6 +320,7 @@ function SuperAdminPage() {
   // Generate and download a CSV sales report
   const handleGenerateReport = async () => {
     try {
+      updateLoadingState("generateReport", true);
       const token = localStorage.getItem("ui_admin_token");
       const qs = new URLSearchParams({ format: "csv" });
       if (filterCategory !== "all") qs.set("category", filterCategory);
@@ -258,8 +348,11 @@ function SuperAdminPage() {
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(link.href);
-    } catch {
+    } catch (error) {
+      console.error(error);
       showMessage("Report generation failed. Please try again.");
+    } finally {
+      updateLoadingState("generateReport", false);
     }
   };
 
@@ -276,6 +369,24 @@ function SuperAdminPage() {
     setShowMessageModal(true);
   };
 
+  const closeMessageModal = () => {
+    setShowMessageModal(false);
+  };
+
+  useEffect(() => {
+    if (!showMessageModal) return undefined;
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        closeMessageModal();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [showMessageModal]);
+
   // File upload handler
   const handleUpload = async (event) => {
     setMessage("");
@@ -289,15 +400,21 @@ function SuperAdminPage() {
     try {
       const parsed = await uploadVerificationFiles(files);
       if (!parsed) {
-        showMessage("Upload failed. The server could not process the file(s). Please check the format and try again.");
+        showMessage(
+          "Upload failed. The server could not process the file(s). Please check the format and try again.",
+        );
         return;
       }
       // Refresh verification stats after a successful upload
       const updatedStats = await getVerificationStatsApi();
       setStats(updatedStats || { studentCount: 0, staffCount: 0 });
-      showMessage("Verification records uploaded successfully! The backend has processed the files.");
+      showMessage(
+        "Verification records uploaded successfully! The backend has processed the files.",
+      );
     } catch {
-      showMessage("Upload failed. Please ensure files are valid .xlsx/.xls/.csv documents.");
+      showMessage(
+        "Upload failed. Please ensure files are valid .xlsx/.xls/.csv documents.",
+      );
     } finally {
       setIsUploading(false);
       event.target.value = "";
@@ -306,19 +423,31 @@ function SuperAdminPage() {
 
   // Price management handlers
   const handlePriceConfirm = async () => {
-    const priceUpdates = [
-      ["student-lanyard", tempPrices.studentLanyard],
-      ["staff-lanyard", tempPrices.staffLanyard],
-      ["staff-id-new", tempPrices.staffIdNew],
-      ["staff-id-renewal", tempPrices.staffIdRenewal],
-    ];
-    await Promise.all(priceUpdates.map(([slug, price]) => {
-      const product = allProducts.find((item) => item.slug === slug);
-      return product ? updateProductApi(product.id, { price: Number(price) }) : Promise.resolve(null);
-    }));
-    applyProducts(await listProductsApi());
-    setShowPriceConfirm(false);
-    showMessage("Prices updated successfully!");
+    try {
+      updateLoadingState("priceConfirm", true);
+      const priceUpdates = [
+        ["student-lanyard", tempPrices.studentLanyard],
+        ["staff-lanyard", tempPrices.staffLanyard],
+        ["staff-id-new", tempPrices.staffIdNew],
+        ["staff-id-renewal", tempPrices.staffIdRenewal],
+      ];
+      await Promise.all(
+        priceUpdates.map(([slug, price]) => {
+          const product = allProducts.find((item) => item.slug === slug);
+          return product
+            ? updateProductApi(product.id, { price: Number(price) })
+            : Promise.resolve(null);
+        }),
+      );
+      applyProducts(await listProductsApi());
+      setShowPriceConfirm(false);
+      showMessage("Prices updated successfully!");
+    } catch (error) {
+      console.error(error);
+      showMessage("Failed to update prices. Please try again.");
+    } finally {
+      updateLoadingState("priceConfirm", false);
+    }
   };
 
   const handlePriceCancel = () => {
@@ -328,69 +457,125 @@ function SuperAdminPage() {
 
   // Pickup point handlers
   const handleAddPickupPoint = async () => {
-    if (newPickupPoint.trim() && !pickupPoints.includes(newPickupPoint.trim())) {
-      await createPickupPointApi(newPickupPoint.trim());
-      const points = await listPickupPointsApi();
-      setPickupPointRecords(points);
-      setPickupPoints(points.map((point) => point.name));
-      setNewPickupPoint("");
-      showMessage("Pickup point added successfully!");
+    if (
+      newPickupPoint.trim() &&
+      !pickupPoints.includes(newPickupPoint.trim())
+    ) {
+      try {
+        updateLoadingState("addPickup", true);
+        await createPickupPointApi(newPickupPoint.trim());
+        const points = await listPickupPointsApi();
+        setPickupPointRecords(points);
+        setPickupPoints(points.map((point) => point.name));
+        setNewPickupPoint("");
+        showMessage("Pickup point added successfully!");
+      } catch (error) {
+        console.error(error);
+        showMessage("Failed to add pickup point. Please try again.");
+      } finally {
+        updateLoadingState("addPickup", false);
+      }
     }
   };
 
   const handleDeletePickupPoint = async (point) => {
-    const record = pickupPointRecords.find((item) => item.name === point);
-    if (record) {
-      await deletePickupPointApi(record.id);
-      const points = await listPickupPointsApi();
-      setPickupPointRecords(points);
-      setPickupPoints(points.map((item) => item.name));
+    try {
+      updateLoadingState("deletePickup", true);
+      const record = pickupPointRecords.find((item) => item.name === point);
+      if (record) {
+        await deletePickupPointApi(record.id);
+        const points = await listPickupPointsApi();
+        setPickupPointRecords(points);
+        setPickupPoints(points.map((item) => item.name));
+      }
+      showMessage("Pickup point deleted successfully!");
+    } catch (error) {
+      console.error(error);
+      showMessage("Failed to delete pickup point. Please try again.");
+    } finally {
+      updateLoadingState("deletePickup", false);
     }
-    showMessage("Pickup point deleted successfully!");
   };
 
   // Admin management handlers
   const handleCreateAdmin = async () => {
-    if (newAdmin.username && newAdmin.password && selectedPermissions.length > 0) {
-      const created = await createAdminApi({
-        username: newAdmin.username,
-        password: newAdmin.password,
-        role: newAdmin.role,
-        permissions: selectedPermissions,
-      });
-      if (!created) {
-        showMessage("Admin creation failed. Check password length and permissions.");
-        return;
+    if (
+      newAdmin.username &&
+      newAdmin.password &&
+      selectedPermissions.length > 0
+    ) {
+      try {
+        updateLoadingState("createAdmin", true);
+        const created = await createAdminApi({
+          username: newAdmin.username,
+          password: newAdmin.password,
+          role: newAdmin.role,
+          permissions: selectedPermissions,
+        });
+        if (!created) {
+          showMessage(
+            "Admin creation failed. Check password length and permissions.",
+          );
+          return;
+        }
+        setAdminsList(await listAdminsApi());
+        setNewAdmin({ username: "", password: "", role: "Admin" });
+        setSelectedPermissions([]);
+        setShowAdminForm(false);
+        showMessage("Admin created successfully with selected permissions!");
+      } catch (error) {
+        console.error(error);
+        showMessage("Failed to create admin. Please try again.");
+      } finally {
+        updateLoadingState("createAdmin", false);
       }
-      setAdminsList(await listAdminsApi());
-      setNewAdmin({ username: "", password: "", role: "Admin" });
-      setSelectedPermissions([]);
-      setShowAdminForm(false);
-      showMessage("Admin created successfully with selected permissions!");
     } else {
-      showMessage("Please fill in username, password and select at least one permission!");
+      showMessage(
+        "Please fill in username, password and select at least one permission!",
+      );
     }
   };
 
   const handleDeleteAdmin = async (adminId) => {
     if (window.confirm("Are you sure you want to delete this admin?")) {
-      await deleteAdminApi(adminId);
-      setAdminsList(await listAdminsApi());
-      showMessage("Admin deleted successfully!");
+      try {
+        updateLoadingState("deleteAdmin", true);
+        await deleteAdminApi(adminId);
+        setAdminsList(await listAdminsApi());
+        showMessage("Admin deleted successfully!");
+      } catch (error) {
+        console.error(error);
+        showMessage("Failed to delete admin. Please try again.");
+      } finally {
+        updateLoadingState("deleteAdmin", false);
+      }
     }
   };
 
   // Password change handler
   const handleChangePassword = async () => {
     if (passwordForm.new === passwordForm.confirm && passwordForm.current) {
-      const changed = await changeAdminPasswordApi(passwordForm.current, passwordForm.new);
-      if (!changed) {
-        showMessage("Current password is incorrect or the new password is too short.");
-        return;
+      try {
+        updateLoadingState("changePassword", true);
+        const changed = await changeAdminPasswordApi(
+          passwordForm.current,
+          passwordForm.new,
+        );
+        if (!changed) {
+          showMessage(
+            "Current password is incorrect or the new password is too short.",
+          );
+          return;
+        }
+        setShowPasswordForm(false);
+        setPasswordForm({ current: "", new: "", confirm: "" });
+        showMessage("Password changed successfully!");
+      } catch (error) {
+        console.error(error);
+        showMessage("Failed to change password. Please try again.");
+      } finally {
+        updateLoadingState("changePassword", false);
       }
-      setShowPasswordForm(false);
-      setPasswordForm({ current: "", new: "", confirm: "" });
-      showMessage("Password changed successfully!");
     } else {
       showMessage("Passwords do not match or current password is incorrect!");
     }
@@ -398,19 +583,31 @@ function SuperAdminPage() {
 
   // Product availability handlers
   const handleAvailabilityConfirm = async () => {
-    const availabilityUpdates = [
-      ["student-lanyard", tempAvailability.studentLanyard],
-      ["staff-lanyard", tempAvailability.staffLanyard],
-      ["staff-id-new", tempAvailability.staffIdNew],
-      ["staff-id-renewal", tempAvailability.staffIdRenewal],
-    ];
-    await Promise.all(availabilityUpdates.map(([slug, available]) => {
-      const product = allProducts.find((item) => item.slug === slug);
-      return product ? setProductAvailabilityApi(product.id, available) : Promise.resolve(null);
-    }));
-    applyProducts(await listProductsApi());
-    setShowAvailabilityConfirm(false);
-    showMessage("Product availability updated successfully!");
+    try {
+      updateLoadingState("availabilityConfirm", true);
+      const availabilityUpdates = [
+        ["student-lanyard", tempAvailability.studentLanyard],
+        ["staff-lanyard", tempAvailability.staffLanyard],
+        ["staff-id-new", tempAvailability.staffIdNew],
+        ["staff-id-renewal", tempAvailability.staffIdRenewal],
+      ];
+      await Promise.all(
+        availabilityUpdates.map(([slug, available]) => {
+          const product = allProducts.find((item) => item.slug === slug);
+          return product
+            ? setProductAvailabilityApi(product.id, available)
+            : Promise.resolve(null);
+        }),
+      );
+      applyProducts(await listProductsApi());
+      setShowAvailabilityConfirm(false);
+      showMessage("Product availability updated successfully!");
+    } catch (error) {
+      console.error(error);
+      showMessage("Failed to update product availability. Please try again.");
+    } finally {
+      updateLoadingState("availabilityConfirm", false);
+    }
   };
 
   const handleAvailabilityCancel = () => {
@@ -420,22 +617,41 @@ function SuperAdminPage() {
 
   // Add new product handlers
   const handleAddProduct = async () => {
-    if (newProduct.name.trim() && newProduct.price && Number(newProduct.price) > 0) {
-      const created = await createProductApi({
-        name: newProduct.name.trim(),
-        price: Number(newProduct.price),
-        category: newProduct.category,
-        description: newProduct.description.trim(),
-        productType: "custom",
-        available: true,
-      });
-      if (!created) {
-        showMessage("Product creation failed. Please check the product details.");
-        return;
+    if (
+      newProduct.name.trim() &&
+      newProduct.price &&
+      Number(newProduct.price) > 0
+    ) {
+      try {
+        updateLoadingState("addProduct", true);
+        const created = await createProductApi({
+          name: newProduct.name.trim(),
+          price: Number(newProduct.price),
+          category: newProduct.category,
+          description: newProduct.description.trim(),
+          productType: "custom",
+          available: true,
+        });
+        if (!created) {
+          showMessage(
+            "Product creation failed. Please check the product details.",
+          );
+          return;
+        }
+        applyProducts(await listProductsApi());
+        setNewProduct({
+          name: "",
+          price: "",
+          category: "student",
+          description: "",
+        });
+        showMessage("Product added successfully!");
+      } catch (error) {
+        console.error(error);
+        showMessage("Failed to add product. Please try again.");
+      } finally {
+        updateLoadingState("addProduct", false);
       }
-      applyProducts(await listProductsApi());
-      setNewProduct({ name: "", price: "", category: "student", description: "" });
-      showMessage("Product added successfully!");
     } else {
       showMessage("Please fill in product name and valid price!");
     }
@@ -443,38 +659,70 @@ function SuperAdminPage() {
 
   const handleDeleteProduct = async (productId) => {
     if (window.confirm("Are you sure you want to delete this product?")) {
-      await deleteProductApi(productId);
-      applyProducts(await listProductsApi());
-      showMessage("Product deleted successfully!");
+      try {
+        updateLoadingState("deleteProduct", true);
+        await deleteProductApi(productId);
+        applyProducts(await listProductsApi());
+        showMessage("Product deleted successfully!");
+      } catch (error) {
+        console.error(error);
+        showMessage("Failed to delete product. Please try again.");
+      } finally {
+        updateLoadingState("deleteProduct", false);
+      }
     }
   };
 
   const handleToggleProductAvailability = async (productId) => {
-    const product = allProducts.find((p) => p.id === productId);
-    if (product) {
-      await setProductAvailabilityApi(productId, !product.available);
-      applyProducts(await listProductsApi());
+    try {
+      updateLoadingState("toggleProductAvailability", true);
+      const product = allProducts.find((p) => p.id === productId);
+      if (product) {
+        await setProductAvailabilityApi(productId, !product.available);
+        applyProducts(await listProductsApi());
+      }
+    } catch (error) {
+      console.error(error);
+      showMessage("Failed to toggle product availability. Please try again.");
+    } finally {
+      updateLoadingState("toggleProductAvailability", false);
     }
   };
 
   const handleUpdateProductPrice = async (productId, newPrice) => {
-    await updateProductApi(productId, { price: Number(newPrice) });
-    applyProducts(await listProductsApi());
+    try {
+      updateLoadingState("updateProductPrice", true);
+      await updateProductApi(productId, { price: Number(newPrice) });
+      applyProducts(await listProductsApi());
+    } catch (error) {
+      console.error(error);
+      showMessage("Failed to update product price. Please try again.");
+    } finally {
+      updateLoadingState("updateProductPrice", false);
+    }
   };
 
   // Pickup confirmation handler
   const handleConfirmPickup = async (saleId) => {
-    const updated = await confirmPickupApi(saleId);
-    if (!updated) {
+    try {
+      updateLoadingState("confirmPickup", true);
+      const updated = await confirmPickupApi(saleId);
+      if (!updated) {
+        showMessage("Failed to confirm pickup. Please try again.");
+        return;
+      }
+      setSalesData((sales) =>
+        sales.map((sale) => (sale.id === saleId ? updated : sale)),
+      );
+      setShowPickupModal(false);
+      setSelectedUser(null);
+      showMessage("Pickup confirmed successfully!");
+    } catch (error) {
+      console.error(error);
       showMessage("Failed to confirm pickup. Please try again.");
-      return;
+    } finally {
+      updateLoadingState("confirmPickup", false);
     }
-    setSalesData((sales) =>
-      sales.map((sale) => (sale.id === saleId ? updated : sale)),
-    );
-    setShowPickupModal(false);
-    setSelectedUser(null);
-    showMessage("Pickup confirmed successfully!");
   };
 
   // Document review handlers
@@ -484,17 +732,25 @@ function SuperAdminPage() {
   };
 
   const handleApproveDocuments = async (saleId) => {
-    const approved = await approveDocumentApi(saleId);
-    if (!approved) {
+    try {
+      updateLoadingState("approveDocuments", true);
+      const approved = await approveDocumentApi(saleId);
+      if (!approved) {
+        showMessage("Failed to approve documents. Please try again.");
+        return;
+      }
+      setSalesData((sales) =>
+        sales.map((sale) =>
+          sale.id === saleId ? { ...sale, documentsApproved: true } : sale,
+        ),
+      );
+      showMessage("Documents approved successfully!");
+    } catch (error) {
+      console.error(error);
       showMessage("Failed to approve documents. Please try again.");
-      return;
+    } finally {
+      updateLoadingState("approveDocuments", false);
     }
-    setSalesData((sales) =>
-      sales.map((sale) =>
-        sale.id === saleId ? { ...sale, documentsApproved: true } : sale,
-      ),
-    );
-    showMessage("Documents approved successfully!");
   };
 
   return (
@@ -520,7 +776,12 @@ function SuperAdminPage() {
           ))}
         </nav>
 
-        <button className="ghost-action" type="button" onClick={() => setShowPasswordForm(true)}>
+        <button
+          className="ghost-action"
+          type="button"
+          onClick={() => setShowPasswordForm(true)}
+          disabled={isLoadingData}
+        >
           Change Password
         </button>
         <button className="ghost-action" type="button" onClick={handleLogout}>
@@ -529,6 +790,26 @@ function SuperAdminPage() {
       </aside>
 
       <main className="admin-dashboard-content">
+        {/* Loading overlay for initial data fetch */}
+        {isLoadingData && (
+          <div
+            style={{
+              position: "fixed",
+              inset: 0,
+              background: "rgba(255, 255, 255, 0.7)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              zIndex: 9999,
+            }}
+          >
+            <div style={{ textAlign: "center" }}>
+              <p style={{ fontSize: "16px", color: "var(--muted)" }}>
+                Loading dashboard data…
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* Dashboard Tab */}
         {activeTab === "dashboard" && (
@@ -538,31 +819,53 @@ function SuperAdminPage() {
             <p>Welcome to the UI Identity Products Portal Admin Dashboard</p>
 
             <div className="dashboard-metrics-grid">
-              <button type="button" className="metric-card" onClick={() => setActiveTab("sales")}>
+              <button
+                type="button"
+                className="metric-card"
+                onClick={() => setActiveTab("sales")}
+              >
                 <span>Total Sales</span>
                 <strong>
                   {new Intl.NumberFormat("en-NG", {
                     style: "currency",
                     currency: "NGN",
                     maximumFractionDigits: 0,
-                  }).format(salesData.reduce((sum, sale) => sum + sale.amount, 0))}
+                  }).format(
+                    salesData.reduce((sum, sale) => sum + sale.amount, 0),
+                  )}
                 </strong>
                 <small>Click to view sales report</small>
               </button>
 
-              <button type="button" className="metric-card" onClick={() => setActiveTab("confirm-pickup")}>
+              <button
+                type="button"
+                className="metric-card"
+                onClick={() => setActiveTab("confirm-pickup")}
+              >
                 <span>Pending Pickups</span>
-                <strong>{salesData.filter((s) => !s.pickupConfirmed).length}</strong>
+                <strong>
+                  {salesData.filter((s) => !s.pickupConfirmed).length}
+                </strong>
                 <small>Click to confirm pickups</small>
               </button>
 
-              <button type="button" className="metric-card" onClick={() => setActiveTab("documents")}>
+              <button
+                type="button"
+                className="metric-card"
+                onClick={() => setActiveTab("documents")}
+              >
                 <span>Pending Documents</span>
-                <strong>{salesData.filter((s) => !s.documentsApproved).length}</strong>
+                <strong>
+                  {salesData.filter((s) => !s.documentsApproved).length}
+                </strong>
                 <small>Click to review documents</small>
               </button>
 
-              <button type="button" className="metric-card" onClick={() => setActiveTab("upload")}>
+              <button
+                type="button"
+                className="metric-card"
+                onClick={() => setActiveTab("upload")}
+              >
                 <span>Verified Records</span>
                 <strong>{studentCount + staffCount}</strong>
                 <small>Click to upload more records</small>
@@ -601,8 +904,9 @@ function SuperAdminPage() {
             <p className="eyebrow">Verification Records</p>
             <h2>Upload Excel Documents</h2>
             <p>
-              Upload one or more Excel files (.xlsx, .xls, .csv) containing student matric numbers and staff PF numbers. 
-              Users are verified against this data before they can access purchase pages.
+              Upload one or more Excel files (.xlsx, .xls, .csv) containing
+              student matric numbers and staff PF numbers. Users are verified
+              against this data before they can access purchase pages.
             </p>
             <label>
               Select Excel or CSV files
@@ -627,7 +931,11 @@ function SuperAdminPage() {
                   Staff
                 </span>
               </div>
-              <button className="secondary-action compact" type="button" onClick={resetVerificationData}>
+              <button
+                className="secondary-action compact"
+                type="button"
+                onClick={resetVerificationData}
+              >
                 Clear uploaded records
               </button>
             </div>
@@ -647,7 +955,12 @@ function SuperAdminPage() {
                 <input
                   type="number"
                   value={tempPrices.studentLanyard}
-                  onChange={(e) => setTempPrices({ ...tempPrices, studentLanyard: Number(e.target.value) })}
+                  onChange={(e) =>
+                    setTempPrices({
+                      ...tempPrices,
+                      studentLanyard: Number(e.target.value),
+                    })
+                  }
                 />
               </label>
 
@@ -656,7 +969,12 @@ function SuperAdminPage() {
                 <input
                   type="number"
                   value={tempPrices.staffLanyard}
-                  onChange={(e) => setTempPrices({ ...tempPrices, staffLanyard: Number(e.target.value) })}
+                  onChange={(e) =>
+                    setTempPrices({
+                      ...tempPrices,
+                      staffLanyard: Number(e.target.value),
+                    })
+                  }
                 />
               </label>
 
@@ -665,7 +983,12 @@ function SuperAdminPage() {
                 <input
                   type="number"
                   value={tempPrices.staffIdNew}
-                  onChange={(e) => setTempPrices({ ...tempPrices, staffIdNew: Number(e.target.value) })}
+                  onChange={(e) =>
+                    setTempPrices({
+                      ...tempPrices,
+                      staffIdNew: Number(e.target.value),
+                    })
+                  }
                 />
               </label>
 
@@ -674,7 +997,12 @@ function SuperAdminPage() {
                 <input
                   type="number"
                   value={tempPrices.staffIdRenewal}
-                  onChange={(e) => setTempPrices({ ...tempPrices, staffIdRenewal: Number(e.target.value) })}
+                  onChange={(e) =>
+                    setTempPrices({
+                      ...tempPrices,
+                      staffIdRenewal: Number(e.target.value),
+                    })
+                  }
                 />
               </label>
 
@@ -682,8 +1010,9 @@ function SuperAdminPage() {
                 className="primary-action"
                 type="button"
                 onClick={() => setShowPriceConfirm(true)}
+                disabled={loadingStates.priceConfirm}
               >
-                Save Default Prices
+                {loadingStates.priceConfirm ? "Saving…" : "Save Default Prices"}
               </button>
             </div>
 
@@ -712,17 +1041,28 @@ function SuperAdminPage() {
                               style={{ width: "120px", minHeight: "36px" }}
                             />
                           </td>
-                          <td style={{ textTransform: "capitalize" }}>{product.category}</td>
+                          <td style={{ textTransform: "capitalize" }}>
+                            {product.category}
+                          </td>
                           <td>
                             <button
                               className="secondary-action compact"
                               type="button"
                               onClick={() => {
-                                const input = document.getElementById(`custom-price-${product.id}`);
-                                if (input) handleUpdateProductPrice(product.id, input.value);
+                                const input = document.getElementById(
+                                  `custom-price-${product.id}`,
+                                );
+                                if (input)
+                                  handleUpdateProductPrice(
+                                    product.id,
+                                    input.value,
+                                  );
                               }}
+                              disabled={loadingStates.updateProductPrice}
                             >
-                              Update
+                              {loadingStates.updateProductPrice
+                                ? "Updating…"
+                                : "Update"}
                             </button>
                           </td>
                         </tr>
@@ -751,8 +1091,13 @@ function SuperAdminPage() {
                   placeholder="Enter pickup point name"
                 />
               </label>
-              <button className="primary-action" type="button" onClick={handleAddPickupPoint}>
-                Add Pickup Point
+              <button
+                className="primary-action"
+                type="button"
+                onClick={handleAddPickupPoint}
+                disabled={loadingStates.addPickup}
+              >
+                {loadingStates.addPickup ? "Adding…" : "Add Pickup Point"}
               </button>
             </div>
 
@@ -778,9 +1123,10 @@ function SuperAdminPage() {
                       className="ghost-action compact"
                       type="button"
                       onClick={() => handleDeletePickupPoint(point)}
+                      disabled={loadingStates.deletePickup}
                       style={{ minHeight: "32px", color: "#b42318" }}
                     >
-                      Delete
+                      {loadingStates.deletePickup ? "Deleting…" : "Delete"}
                     </button>
                   </li>
                 ))}
@@ -805,13 +1151,23 @@ function SuperAdminPage() {
             </button>
 
             {showAdminForm && (
-              <div className="stack-form" style={{ marginBottom: "24px", padding: "16px", background: "#f6f8fc", borderRadius: "10px" }}>
+              <div
+                className="stack-form"
+                style={{
+                  marginBottom: "24px",
+                  padding: "16px",
+                  background: "#f6f8fc",
+                  borderRadius: "10px",
+                }}
+              >
                 <label>
                   Username
                   <input
                     type="text"
                     value={newAdmin.username}
-                    onChange={(e) => setNewAdmin({ ...newAdmin, username: e.target.value })}
+                    onChange={(e) =>
+                      setNewAdmin({ ...newAdmin, username: e.target.value })
+                    }
                   />
                 </label>
                 <label>
@@ -819,12 +1175,19 @@ function SuperAdminPage() {
                   <input
                     type="password"
                     value={newAdmin.password}
-                    onChange={(e) => setNewAdmin({ ...newAdmin, password: e.target.value })}
+                    onChange={(e) =>
+                      setNewAdmin({ ...newAdmin, password: e.target.value })
+                    }
                   />
                 </label>
                 <label>
                   Role
-                  <select value={newAdmin.role} onChange={(e) => setNewAdmin({ ...newAdmin, role: e.target.value })}>
+                  <select
+                    value={newAdmin.role}
+                    onChange={(e) =>
+                      setNewAdmin({ ...newAdmin, role: e.target.value })
+                    }
+                  >
                     <option>Admin</option>
                   </select>
                 </label>
@@ -833,12 +1196,24 @@ function SuperAdminPage() {
                   <h4 style={{ margin: "0 0 12px 0" }}>Select Permissions:</h4>
                   <div style={{ display: "grid", gap: "8px" }}>
                     {availablePermissions.map((perm) => (
-                      <label key={perm.id} style={{ display: "flex", alignItems: "center", gap: "12px", cursor: "pointer" }}>
+                      <label
+                        key={perm.id}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "12px",
+                          cursor: "pointer",
+                        }}
+                      >
                         <input
                           type="checkbox"
                           checked={selectedPermissions.includes(perm.id)}
                           onChange={() => handleTogglePermission(perm.id)}
-                          style={{ width: "auto", minHeight: "auto", cursor: "pointer" }}
+                          style={{
+                            width: "auto",
+                            minHeight: "auto",
+                            cursor: "pointer",
+                          }}
                         />
                         <span>{perm.label}</span>
                       </label>
@@ -846,8 +1221,14 @@ function SuperAdminPage() {
                   </div>
                 </div>
 
-                <button className="primary-action" type="button" onClick={handleCreateAdmin} style={{ marginTop: "16px" }}>
-                  Create Admin
+                <button
+                  className="primary-action"
+                  type="button"
+                  onClick={handleCreateAdmin}
+                  disabled={loadingStates.createAdmin}
+                  style={{ marginTop: "16px" }}
+                >
+                  {loadingStates.createAdmin ? "Creating…" : "Create Admin"}
                 </button>
               </div>
             )}
@@ -871,7 +1252,11 @@ function SuperAdminPage() {
                       <td>{admin.role}</td>
                       <td>
                         {admin.permissions.includes("all") ? (
-                          <span style={{ color: "var(--ui-blue)", fontWeight: 700 }}>All Permissions</span>
+                          <span
+                            style={{ color: "var(--ui-blue)", fontWeight: 700 }}
+                          >
+                            All Permissions
+                          </span>
                         ) : (
                           <span style={{ fontSize: "0.85rem" }}>
                             {admin.permissions.length} permission(s)
@@ -885,9 +1270,10 @@ function SuperAdminPage() {
                             className="ghost-action compact"
                             type="button"
                             onClick={() => handleDeleteAdmin(admin.id)}
+                            disabled={loadingStates.deleteAdmin}
                             style={{ color: "#b42318" }}
                           >
-                            Delete
+                            {loadingStates.deleteAdmin ? "Deleting…" : "Delete"}
                           </button>
                         )}
                       </td>
@@ -913,21 +1299,40 @@ function SuperAdminPage() {
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "12px" }}>
-                <select value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)}>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "1fr 1fr 1fr",
+                  gap: "12px",
+                }}
+              >
+                <select
+                  value={filterCategory}
+                  onChange={(e) => setFilterCategory(e.target.value)}
+                >
                   <option value="all">All Categories</option>
                   <option value="student">Student</option>
                   <option value="staff">Staff</option>
                 </select>
 
-                <select value={filterProductType} onChange={(e) => setFilterProductType(e.target.value)}>
+                <select
+                  value={filterProductType}
+                  onChange={(e) => setFilterProductType(e.target.value)}
+                >
                   <option value="all">All Products</option>
                   <option value="lanyard">Lanyard</option>
                   <option value="card">ID Card</option>
                 </select>
 
-                <button className="primary-action" type="button" onClick={handleGenerateReport}>
-                  Generate Report
+                <button
+                  className="primary-action"
+                  type="button"
+                  onClick={handleGenerateReport}
+                  disabled={loadingStates.generateReport}
+                >
+                  {loadingStates.generateReport
+                    ? "Generating…"
+                    : "Generate Report"}
                 </button>
               </div>
             </div>
@@ -951,8 +1356,12 @@ function SuperAdminPage() {
                       <td>{sale.name}</td>
                       <td>{sale.idNumber}</td>
                       <td>{sale.phone}</td>
-                      <td style={{ textTransform: "capitalize" }}>{sale.category}</td>
-                      <td style={{ textTransform: "capitalize" }}>{sale.productType}</td>
+                      <td style={{ textTransform: "capitalize" }}>
+                        {sale.category}
+                      </td>
+                      <td style={{ textTransform: "capitalize" }}>
+                        {sale.productType}
+                      </td>
                       <td>₦{sale.amount.toLocaleString()}</td>
                       <td>{sale.purchaseDate}</td>
                     </tr>
@@ -977,7 +1386,10 @@ function SuperAdminPage() {
                 onChange={(e) => setPickupSearchTerm(e.target.value)}
               />
 
-              <select value={pickupFilterCategory} onChange={(e) => setPickupFilterCategory(e.target.value)}>
+              <select
+                value={pickupFilterCategory}
+                onChange={(e) => setPickupFilterCategory(e.target.value)}
+              >
                 <option value="all">All Categories</option>
                 <option value="student">Student</option>
                 <option value="staff">Staff</option>
@@ -1003,7 +1415,9 @@ function SuperAdminPage() {
                       <td>{sale.idNumber}</td>
                       <td>{sale.phone}</td>
                       <td>{sale.email}</td>
-                      <td style={{ textTransform: "capitalize" }}>{sale.category}</td>
+                      <td style={{ textTransform: "capitalize" }}>
+                        {sale.category}
+                      </td>
                       <td>
                         <button
                           className="secondary-action compact"
@@ -1012,6 +1426,7 @@ function SuperAdminPage() {
                             setSelectedUser(sale);
                             setShowPickupModal(true);
                           }}
+                          disabled={loadingStates.confirmPickup}
                         >
                           View Details
                         </button>
@@ -1047,13 +1462,18 @@ function SuperAdminPage() {
                     <tr key={sale.id}>
                       <td>{sale.name}</td>
                       <td>{sale.idNumber}</td>
-                      <td style={{ textTransform: "capitalize" }}>{sale.category}</td>
+                      <td style={{ textTransform: "capitalize" }}>
+                        {sale.category}
+                      </td>
                       <td>{sale.documents?.length || 0} file(s)</td>
                       <td>
                         {sale.documentsApproved ? (
                           <span className="status-pill approved">Approved</span>
                         ) : (
-                          <span className="status-pill" style={{ background: "#fff3cd", color: "#856404" }}>
+                          <span
+                            className="status-pill"
+                            style={{ background: "#fff3cd", color: "#856404" }}
+                          >
                             Pending
                           </span>
                         )}
@@ -1072,8 +1492,11 @@ function SuperAdminPage() {
                               className="primary-action compact"
                               type="button"
                               onClick={() => handleApproveDocuments(sale.id)}
+                              disabled={loadingStates.approveDocuments}
                             >
-                              Approve
+                              {loadingStates.approveDocuments
+                                ? "Approving…"
+                                : "Approve"}
                             </button>
                           )}
                         </div>
@@ -1090,15 +1513,28 @@ function SuperAdminPage() {
         {activeTab === "add-product" && (
           <article className="panel">
             <h2>Add New Product for Sale</h2>
-            <p>Create new products like books, merchandise, or other items for sale</p>
+            <p>
+              Create new products like books, merchandise, or other items for
+              sale
+            </p>
 
-            <div className="stack-form" style={{ marginBottom: "24px", padding: "16px", background: "#f6f8fc", borderRadius: "10px" }}>
+            <div
+              className="stack-form"
+              style={{
+                marginBottom: "24px",
+                padding: "16px",
+                background: "#f6f8fc",
+                borderRadius: "10px",
+              }}
+            >
               <label>
                 Product Name
                 <input
                   type="text"
                   value={newProduct.name}
-                  onChange={(e) => setNewProduct({ ...newProduct, name: e.target.value })}
+                  onChange={(e) =>
+                    setNewProduct({ ...newProduct, name: e.target.value })
+                  }
                   placeholder="e.g., UI Textbook, T-Shirt, Mug"
                 />
               </label>
@@ -1108,14 +1544,21 @@ function SuperAdminPage() {
                 <input
                   type="number"
                   value={newProduct.price}
-                  onChange={(e) => setNewProduct({ ...newProduct, price: e.target.value })}
+                  onChange={(e) =>
+                    setNewProduct({ ...newProduct, price: e.target.value })
+                  }
                   placeholder="e.g., 5000"
                 />
               </label>
 
               <label>
                 Category
-                <select value={newProduct.category} onChange={(e) => setNewProduct({ ...newProduct, category: e.target.value })}>
+                <select
+                  value={newProduct.category}
+                  onChange={(e) =>
+                    setNewProduct({ ...newProduct, category: e.target.value })
+                  }
+                >
                   <option value="student">Student</option>
                   <option value="staff">Staff</option>
                   <option value="both">Both Student & Staff</option>
@@ -1127,19 +1570,31 @@ function SuperAdminPage() {
                 <input
                   type="text"
                   value={newProduct.description}
-                  onChange={(e) => setNewProduct({ ...newProduct, description: e.target.value })}
+                  onChange={(e) =>
+                    setNewProduct({
+                      ...newProduct,
+                      description: e.target.value,
+                    })
+                  }
                   placeholder="Brief description of the product"
                 />
               </label>
 
-              <button className="primary-action" type="button" onClick={handleAddProduct}>
-                Add Product
+              <button
+                className="primary-action"
+                type="button"
+                onClick={handleAddProduct}
+                disabled={loadingStates.addProduct}
+              >
+                {loadingStates.addProduct ? "Adding…" : "Add Product"}
               </button>
             </div>
 
             <h3>Custom Products</h3>
             {customProducts.length === 0 ? (
-              <p style={{ color: "var(--muted)", marginTop: "12px" }}>No custom products added yet.</p>
+              <p style={{ color: "var(--muted)", marginTop: "12px" }}>
+                No custom products added yet.
+              </p>
             ) : (
               <div className="table-wrap">
                 <table>
@@ -1159,20 +1614,31 @@ function SuperAdminPage() {
                       <tr key={product.id}>
                         <td>{product.name}</td>
                         <td>₦{product.price.toLocaleString()}</td>
-                        <td style={{ textTransform: "capitalize" }}>{product.category}</td>
+                        <td style={{ textTransform: "capitalize" }}>
+                          {product.category}
+                        </td>
                         <td>{product.description || "—"}</td>
                         <td>
                           <button
                             className="ghost-action compact"
                             type="button"
-                            onClick={() => handleToggleProductAvailability(product.id)}
+                            onClick={() =>
+                              handleToggleProductAvailability(product.id)
+                            }
+                            disabled={loadingStates.toggleProductAvailability}
                             style={{
                               color: product.available ? "#0c6a45" : "#856404",
-                              background: product.available ? "#d7ffe8" : "#fff3cd",
+                              background: product.available
+                                ? "#d7ffe8"
+                                : "#fff3cd",
                               border: "none",
                             }}
                           >
-                            {product.available ? "Available" : "Unavailable"}
+                            {loadingStates.toggleProductAvailability
+                              ? "Updating…"
+                              : product.available
+                                ? "Available"
+                                : "Unavailable"}
                           </button>
                         </td>
                         <td>{product.createdAt}</td>
@@ -1181,9 +1647,12 @@ function SuperAdminPage() {
                             className="ghost-action compact"
                             type="button"
                             onClick={() => handleDeleteProduct(product.id)}
+                            disabled={loadingStates.deleteProduct}
                             style={{ color: "#b42318" }}
                           >
-                            Delete
+                            {loadingStates.deleteProduct
+                              ? "Deleting…"
+                              : "Delete"}
                           </button>
                         </td>
                       </tr>
@@ -1203,48 +1672,68 @@ function SuperAdminPage() {
 
             <div className="stack-form">
               <h3>Default Products</h3>
-              <label style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+              <label
+                style={{ display: "flex", alignItems: "center", gap: "12px" }}
+              >
                 <input
                   type="checkbox"
                   checked={tempAvailability.studentLanyard}
                   onChange={(e) =>
-                    setTempAvailability({ ...tempAvailability, studentLanyard: e.target.checked })
+                    setTempAvailability({
+                      ...tempAvailability,
+                      studentLanyard: e.target.checked,
+                    })
                   }
                   style={{ width: "auto", minHeight: "auto" }}
                 />
                 <span>Student Lanyard</span>
               </label>
 
-              <label style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+              <label
+                style={{ display: "flex", alignItems: "center", gap: "12px" }}
+              >
                 <input
                   type="checkbox"
                   checked={tempAvailability.staffLanyard}
                   onChange={(e) =>
-                    setTempAvailability({ ...tempAvailability, staffLanyard: e.target.checked })
+                    setTempAvailability({
+                      ...tempAvailability,
+                      staffLanyard: e.target.checked,
+                    })
                   }
                   style={{ width: "auto", minHeight: "auto" }}
                 />
                 <span>Staff Lanyard</span>
               </label>
 
-              <label style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+              <label
+                style={{ display: "flex", alignItems: "center", gap: "12px" }}
+              >
                 <input
                   type="checkbox"
                   checked={tempAvailability.staffIdNew}
                   onChange={(e) =>
-                    setTempAvailability({ ...tempAvailability, staffIdNew: e.target.checked })
+                    setTempAvailability({
+                      ...tempAvailability,
+                      staffIdNew: e.target.checked,
+                    })
                   }
                   style={{ width: "auto", minHeight: "auto" }}
                 />
                 <span>Staff ID Card (New)</span>
               </label>
 
-              <label style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+              <label
+                style={{ display: "flex", alignItems: "center", gap: "12px" }}
+              >
                 <input
                   type="checkbox"
                   checked={tempAvailability.staffIdRenewal}
                   onChange={(e) =>
-                    setTempAvailability({ ...tempAvailability, staffIdRenewal: e.target.checked })
+                    setTempAvailability({
+                      ...tempAvailability,
+                      staffIdRenewal: e.target.checked,
+                    })
                   }
                   style={{ width: "auto", minHeight: "auto" }}
                 />
@@ -1255,8 +1744,11 @@ function SuperAdminPage() {
                 className="primary-action"
                 type="button"
                 onClick={() => setShowAvailabilityConfirm(true)}
+                disabled={loadingStates.availabilityConfirm}
               >
-                Save Default Availability
+                {loadingStates.availabilityConfirm
+                  ? "Saving…"
+                  : "Save Default Availability"}
               </button>
             </div>
 
@@ -1264,15 +1756,29 @@ function SuperAdminPage() {
               <div style={{ marginTop: "32px" }}>
                 <h3>Custom Products</h3>
                 {customProducts.map((product) => (
-                  <label key={product.id} style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "12px" }}>
+                  <label
+                    key={product.id}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "12px",
+                      marginBottom: "12px",
+                    }}
+                  >
                     <input
                       type="checkbox"
                       checked={product.available}
-                      onChange={() => handleToggleProductAvailability(product.id)}
+                      onChange={() =>
+                        handleToggleProductAvailability(product.id)
+                      }
                       style={{ width: "auto", minHeight: "auto" }}
                     />
-                    <span>{product.name} ({product.category})</span>
-                    <span style={{ marginLeft: "auto", color: "var(--muted)" }}>₦{product.price.toLocaleString()}</span>
+                    <span>
+                      {product.name} ({product.category})
+                    </span>
+                    <span style={{ marginLeft: "auto", color: "var(--muted)" }}>
+                      ₦{product.price.toLocaleString()}
+                    </span>
                   </label>
                 ))}
               </div>
@@ -1288,10 +1794,19 @@ function SuperAdminPage() {
             <h3>Confirm Price Update</h3>
             <p>Are you sure you want to update the prices?</p>
             <div className="inline-actions">
-              <button className="primary-action" type="button" onClick={handlePriceConfirm}>
-                Confirm
+              <button
+                className="primary-action"
+                type="button"
+                onClick={handlePriceConfirm}
+                disabled={loadingStates.priceConfirm}
+              >
+                {loadingStates.priceConfirm ? "Confirming…" : "Confirm"}
               </button>
-              <button className="ghost-action" type="button" onClick={handlePriceCancel}>
+              <button
+                className="ghost-action"
+                type="button"
+                onClick={handlePriceCancel}
+              >
                 Cancel
               </button>
             </div>
@@ -1306,10 +1821,19 @@ function SuperAdminPage() {
             <h3>Confirm Availability Update</h3>
             <p>Are you sure you want to update product availability?</p>
             <div className="inline-actions">
-              <button className="primary-action" type="button" onClick={handleAvailabilityConfirm}>
-                Confirm
+              <button
+                className="primary-action"
+                type="button"
+                onClick={handleAvailabilityConfirm}
+                disabled={loadingStates.availabilityConfirm}
+              >
+                {loadingStates.availabilityConfirm ? "Confirming…" : "Confirm"}
               </button>
-              <button className="ghost-action" type="button" onClick={handleAvailabilityCancel}>
+              <button
+                className="ghost-action"
+                type="button"
+                onClick={handleAvailabilityCancel}
+              >
                 Cancel
               </button>
             </div>
@@ -1328,7 +1852,13 @@ function SuperAdminPage() {
                 <input
                   type="password"
                   value={passwordForm.current}
-                  onChange={(e) => setPasswordForm({ ...passwordForm, current: e.target.value })}
+                  onChange={(e) =>
+                    setPasswordForm({
+                      ...passwordForm,
+                      current: e.target.value,
+                    })
+                  }
+                  disabled={loadingStates.changePassword}
                 />
               </label>
               <label>
@@ -1336,7 +1866,10 @@ function SuperAdminPage() {
                 <input
                   type="password"
                   value={passwordForm.new}
-                  onChange={(e) => setPasswordForm({ ...passwordForm, new: e.target.value })}
+                  onChange={(e) =>
+                    setPasswordForm({ ...passwordForm, new: e.target.value })
+                  }
+                  disabled={loadingStates.changePassword}
                 />
               </label>
               <label>
@@ -1344,14 +1877,31 @@ function SuperAdminPage() {
                 <input
                   type="password"
                   value={passwordForm.confirm}
-                  onChange={(e) => setPasswordForm({ ...passwordForm, confirm: e.target.value })}
+                  onChange={(e) =>
+                    setPasswordForm({
+                      ...passwordForm,
+                      confirm: e.target.value,
+                    })
+                  }
+                  disabled={loadingStates.changePassword}
                 />
               </label>
               <div className="inline-actions">
-                <button className="primary-action" type="button" onClick={handleChangePassword}>
-                  Change Password
+                <button
+                  className="primary-action"
+                  type="button"
+                  onClick={handleChangePassword}
+                  disabled={loadingStates.changePassword}
+                >
+                  {loadingStates.changePassword
+                    ? "Changing…"
+                    : "Change Password"}
                 </button>
-                <button className="ghost-action" type="button" onClick={() => setShowPasswordForm(false)}>
+                <button
+                  className="ghost-action"
+                  type="button"
+                  onClick={() => setShowPasswordForm(false)}
+                >
                   Cancel
                 </button>
               </div>
@@ -1366,21 +1916,36 @@ function SuperAdminPage() {
           <div className="modal-content">
             <h3>Confirm Pickup</h3>
             <div style={{ display: "grid", gap: "12px", marginBottom: "16px" }}>
-              <p><strong>Name:</strong> {selectedUser.name}</p>
-              <p><strong>ID Number:</strong> {selectedUser.idNumber}</p>
-              <p><strong>Phone:</strong> {selectedUser.phone}</p>
-              <p><strong>Email:</strong> {selectedUser.email}</p>
-              <p><strong>Category:</strong> {selectedUser.category}</p>
-              <p><strong>Product:</strong> {selectedUser.productType}</p>
-              <p><strong>Purchase Date:</strong> {selectedUser.purchaseDate}</p>
+              <p>
+                <strong>Name:</strong> {selectedUser.name}
+              </p>
+              <p>
+                <strong>ID Number:</strong> {selectedUser.idNumber}
+              </p>
+              <p>
+                <strong>Phone:</strong> {selectedUser.phone}
+              </p>
+              <p>
+                <strong>Email:</strong> {selectedUser.email}
+              </p>
+              <p>
+                <strong>Category:</strong> {selectedUser.category}
+              </p>
+              <p>
+                <strong>Product:</strong> {selectedUser.productType}
+              </p>
+              <p>
+                <strong>Purchase Date:</strong> {selectedUser.purchaseDate}
+              </p>
             </div>
             <div className="inline-actions">
               <button
                 className="primary-action"
                 type="button"
                 onClick={() => handleConfirmPickup(selectedUser.id)}
+                disabled={loadingStates.confirmPickup}
               >
-                Confirm Pickup
+                {loadingStates.confirmPickup ? "Confirming…" : "Confirm Pickup"}
               </button>
               <button
                 className="ghost-action"
@@ -1403,17 +1968,33 @@ function SuperAdminPage() {
           <div className="modal-content">
             <h3>Documents - {selectedUser.name}</h3>
             <div style={{ display: "grid", gap: "12px", marginBottom: "16px" }}>
-              <p><strong>ID Number:</strong> {selectedUser.idNumber}</p>
-              <p><strong>Category:</strong> {selectedUser.category}</p>
+              <p>
+                <strong>ID Number:</strong> {selectedUser.idNumber}
+              </p>
+              <p>
+                <strong>Category:</strong> {selectedUser.category}
+              </p>
               <div>
                 <strong>Uploaded Documents:</strong>
                 <ul style={{ marginTop: "8px" }}>
                   {selectedUser.documents?.map((doc, index) => (
-                    <li key={index} style={{ padding: "8px", background: "#f6f8fc", marginBottom: "4px", borderRadius: "6px" }}>
+                    <li
+                      key={index}
+                      style={{
+                        padding: "8px",
+                        background: "#f6f8fc",
+                        marginBottom: "4px",
+                        borderRadius: "6px",
+                      }}
+                    >
                       {doc}
                       <a
                         href="#"
-                        style={{ marginLeft: "12px", color: "#0f4a90", fontWeight: 700 }}
+                        style={{
+                          marginLeft: "12px",
+                          color: "#0f4a90",
+                          fontWeight: 700,
+                        }}
                         onClick={(e) => {
                           e.preventDefault();
                           alert(`Viewing ${doc}`);
@@ -1433,6 +2014,7 @@ function SuperAdminPage() {
                 setShowDocumentModal(false);
                 setSelectedUser(null);
               }}
+              disabled={loadingStates.approveDocuments}
             >
               Close
             </button>
@@ -1440,19 +2022,41 @@ function SuperAdminPage() {
         </div>
       )}
 
-      {/* Success Message Modal */}
+      {/* Feedback Message Modal */}
       {showMessageModal && (
-        <div className="modal-overlay">
-          <div className="modal-content">
-            <h3>✓ Success</h3>
-            <p style={{ whiteSpace: "pre-line", marginTop: "12px" }}>{message}</p>
+        <div className="modal-overlay" onMouseDown={closeMessageModal}>
+          <div
+            className={`modal-content feedback-modal ${messageDetails.tone}`}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="feedback-modal-title"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <button
+              className="modal-close"
+              type="button"
+              aria-label="Close message"
+              onClick={closeMessageModal}
+            >
+              ×
+            </button>
+
+            <div className={`feedback-icon ${messageDetails.tone}`}>
+              {messageDetails.icon}
+            </div>
+
+            <div>
+              <p className="eyebrow">Admin notification</p>
+              <h3 id="feedback-modal-title">{messageDetails.title}</h3>
+              <p className="feedback-message">{message}</p>
+            </div>
+
             <button
               className="primary-action"
               type="button"
-              onClick={() => setShowMessageModal(false)}
-              style={{ marginTop: "16px" }}
+              onClick={closeMessageModal}
             >
-              OK
+              {messageDetails.actionLabel}
             </button>
           </div>
         </div>
