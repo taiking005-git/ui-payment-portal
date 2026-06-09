@@ -1,11 +1,8 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import Button from "../components/Button";
-import { useAuth } from "../context/AuthContext";
+import HomeNavigation from "../components/HomeNavigation";
 import { useCatalog } from "../context/CatalogContext";
-import logo from "../assets/logo.png";
-import staff from "../assets/products/staff.png";
-import student from "../assets/products/student.png";
 import combo from "../assets/products/combo.png";
 import combo2 from "../assets/products/combo2.png";
 
@@ -58,7 +55,6 @@ function getProductAsset(product) {
 
 function HomePage() {
   const { products, isLoading, error } = useCatalog();
-  const { isAdminLoggedIn } = useAuth();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
 
@@ -79,50 +75,7 @@ function HomePage() {
 
   return (
     <div className="portal-home">
-      <nav className="portal-nav" aria-label="Primary navigation">
-        <div className="portal-container portal-nav-inner">
-          <div className="portal-brand-row">
-            <Link className="portal-brand" to="/">
-              <img
-                src={logo}
-                alt="ui logo"
-                style={{ width: "42px", height: "50px" }}
-              />
-            </Link>
-            <div className="portal-nav-links">
-              <a className="active" href="#home">
-                Home
-              </a>
-              <a href="#products">Products</a>
-              <a href="#orders">My Orders</a>
-              <a href="#support">Support</a>
-            </div>
-          </div>
-
-          <div className="portal-nav-actions">
-            <label className="portal-search">
-              <span className="material-symbols-outlined" aria-hidden="true">
-                search
-              </span>
-              <input
-                type="search"
-                placeholder="Search products..."
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </label>
-            {/* {isAdminLoggedIn ? (
-              <Link className="btn btn--secondary" to="/admin/dashboard">
-                Admin Dashboard
-              </Link>
-            ) : (
-              <Link className="btn btn--primary" to="/admin/login">
-                Login
-              </Link>
-            )} */}
-          </div>
-        </div>
-      </nav>
+      <HomeNavigation query={query} onQueryChange={setQuery} />
 
       <section id="home" className="portal-hero">
         <div className="portal-hero-bg" />
@@ -273,14 +226,13 @@ function HomePage() {
       <footer id="orders" className="portal-footer">
         <div className="portal-container portal-footer-inner">
           <div>
-            <strong>UI Identity Portal</strong>
+            {/* <strong>UI Identity Portal</strong> */}
             <span>© 2026 University of Ibadan. All rights reserved.</span>
           </div>
           <nav aria-label="Footer navigation">
             <a href="#home">Privacy Policy</a>
             <a href="#home">Terms of Service</a>
             <a href="#support">Contact Support</a>
-            <a href="#support">Identity Management Office</a>
           </nav>
         </div>
       </footer>
