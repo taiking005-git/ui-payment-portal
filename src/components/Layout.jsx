@@ -2,7 +2,9 @@ import { useLocation } from "react-router-dom";
 
 function Layout({ children }) {
   const location = useLocation();
-  const isAdminDashboard = location.pathname === "/admin/dashboard";
+  const isAdminDashboard =
+    location.pathname === "/admin/dashboard" ||
+    location.pathname === "/admin/pickups";
   const isHome = location.pathname === "/";
 
   if (isAdminDashboard) {

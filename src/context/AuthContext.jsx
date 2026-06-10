@@ -112,9 +112,9 @@ export function AuthProvider({ children }) {
       } catch (e) {
         console.warn("Could not persist admin session data:", e);
       }
-      return true;
+      return remoteAuth;
     }
-    return false;
+    return null;
   };
 
   const adminLogout = async () => {

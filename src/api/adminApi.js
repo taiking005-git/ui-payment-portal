@@ -1,4 +1,10 @@
-import { apiRequest, setAuthToken, unwrapApiData } from "./httpClient";
+import { buildApiUrl } from "./config";
+import {
+  apiRequest,
+  getAuthToken,
+  setAuthToken,
+  unwrapApiData,
+} from "./httpClient";
 
 function unwrapCollection(payload) {
   const data = unwrapApiData(payload);
@@ -21,7 +27,11 @@ export async function changeAdminPasswordApi(currentPassword, password) {
   const response = await apiRequest("/admin/password", {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ current_password: currentPassword, password, password_confirmation: password }),
+    body: JSON.stringify({
+      current_password: currentPassword,
+      password,
+      password_confirmation: password,
+    }),
   });
   return response.ok;
 }
@@ -57,16 +67,21 @@ export async function updateProductApi(productId, data) {
 }
 
 export async function setProductAvailabilityApi(productId, available) {
-  const response = await apiRequest(`/admin/products/${productId}/availability`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ available }),
-  });
+  const response = await apiRequest(
+    `/admin/products/${productId}/availability`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ available }),
+    },
+  );
   return response.ok ? unwrapApiData(response.data) : null;
 }
 
 export async function deleteProductApi(productId) {
-  const response = await apiRequest(`/admin/products/${productId}`, { method: "DELETE" });
+  const response = await apiRequest(`/admin/products/${productId}`, {
+    method: "DELETE",
+  });
   return response.ok;
 }
 
@@ -85,7 +100,9 @@ export async function createPickupPointApi(name) {
 }
 
 export async function deletePickupPointApi(id) {
-  const response = await apiRequest(`/admin/pickup-points/${id}`, { method: "DELETE" });
+  const response = await apiRequest(`/admin/pickup-points/${id}`, {
+    method: "DELETE",
+  });
   return response.ok;
 }
 
@@ -96,12 +113,17 @@ export async function listTransactionsApi(params = {}) {
 }
 
 export async function confirmPickupApi(transactionId) {
-  const response = await apiRequest(`/admin/transactions/${transactionId}/confirm-pickup`, { method: "POST" });
+  const response = await apiRequest(
+    `/admin/transactions/${transactionId}/confirm-pickup`,
+    { method: "POST" },
+  );
   return response.ok ? unwrapApiData(response.data) : null;
 }
 
 export async function approveDocumentApi(documentId) {
-  const response = await apiRequest(`/admin/documents/${documentId}/approve`, { method: "POST" });
+  const response = await apiRequest(`/admin/documents/${documentId}/approve`, {
+    method: "POST",
+  });
   return response.ok ? unwrapApiData(response.data) : null;
 }
 
@@ -120,7 +142,9 @@ export async function createAdminApi(admin) {
 }
 
 export async function deleteAdminApi(adminId) {
-  const response = await apiRequest(`/admin/admins/${adminId}`, { method: "DELETE" });
+  const response = await apiRequest(`/admin/admins/${adminId}`, {
+    method: "DELETE",
+  });
   return response.ok;
 }
 
@@ -128,13 +152,57 @@ export async function downloadSalesReportApi(category) {
   const qs = new URLSearchParams({ format: "csv" });
   if (category && category !== "all") {
     if (["student", "staff"].includes(category)) qs.set("category", category);
-    if (["lanyard", "card"].includes(category)) qs.set("productType", category === "card" ? "id_card" : category);
+    if (["lanyard", "card"].includes(category))
+      qs.set("productType", category === "card" ? "id_card" : category);
   }
   const response = await apiRequest(`/admin/reports/sales?${qs.toString()}`);
   return response;
 }
 
+export async function downloadVerificationSample() {
+  try {
+    const token = getAuthToken();
+    const response = await fetch(buildApiUrl("/verification/template"), {
+      headers: {
+        Accept:
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel, text/csv, */*",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    });
+
+    if (!response.ok) {
+      return false;
+    }
+
+    const blob = await response.blob();
+    if (!blob.size) {
+      return false;
+    }
+
+    const disposition = response.headers.get("content-disposition") || "";
+    const filenameMatch = disposition.match(/filename\*?=(?:UTF-8'')?["']?([^"';]+)["']?/i);
+    const filename = filenameMatch
+      ? decodeURIComponent(filenameMatch[1])
+      : "verification_template.xlsx";
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(url);
+
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function getVerificationStatsApi() {
   const response = await apiRequest("/admin/verification-stats");
-  return response.ok ? unwrapApiData(response.data) : { studentCount: 0, staffCount: 0 };
+  return response.ok
+    ? unwrapApiData(response.data)
+    : { studentCount: 0, staffCount: 0 };
 }

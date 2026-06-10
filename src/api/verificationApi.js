@@ -2,7 +2,7 @@ import { apiRequest, setAuthToken, unwrapApiData } from "./httpClient";
 
 export async function uploadVerificationFilesApi(files) {
   const formData = new FormData();
-  files.forEach((file) => formData.append("files", file));
+  files.forEach((file) => formData.append("files[]", file));
 
   const result = await apiRequest("/verification/upload", {
     method: "POST",

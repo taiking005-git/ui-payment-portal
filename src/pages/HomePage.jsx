@@ -87,7 +87,7 @@ function HomePage() {
         <div className="portal-container portal-hero-content">
           <div className="portal-hero-copy">
             <span className="portal-hero-badge">Official Identity Portal</span>
-            <h1>Student and Staff Identity Purchase Access</h1>
+            <h1>Student and Staff Identity Accessories Replacement </h1>
             <p>
               Please select appropriate products for purchase. Ensure your
               biometric data is up to date before proceeding with renewal
@@ -115,7 +115,7 @@ function HomePage() {
         <div className="portal-section-head">
           <div>
             <h2>Identity Products</h2>
-            <p>Secure access to University ID accessories and documents.</p>
+            <p>Secure access to University ID accessories.</p>
           </div>
           <div className="portal-filter-group" aria-label="Product filters">
             {["all", "staff", "student"].map((item) => (

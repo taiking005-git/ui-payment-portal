@@ -8,10 +8,10 @@ import StudentPurchasePage from "./pages/StudentPurchasePage";
 import StaffPurchasePage from "./pages/StaffPurchasePage";
 import AdminLoginPage from "./pages/AdminLoginPage";
 import SuperAdminPage from "./pages/SuperAdminPage";
+import AdminPickupPage from "./pages/AdminPickupPage";
 import PaymentPage from "./pages/PaymentPage";
 import ReceiptPage from "./pages/ReceiptPage";
 import { CatalogProvider } from "./context/CatalogContext";
-import HomeNavigation from "./components/HomeNavigation";
 
 function App() {
   return (
@@ -39,7 +39,7 @@ function App() {
           />
 
           <Route path="/payment/processing" element={<PaymentPage />} />
-          <Route path="/payment/receipt" element={<ReceiptPage />} />
+          <Route path="/payment/success" element={<ReceiptPage />} />
           <Route path="/payment/failed" element={<ReceiptPage />} />
 
           <Route path="/admin/login" element={<AdminLoginPage />} />
@@ -48,6 +48,14 @@ function App() {
             element={
               <AdminRoute>
                 <SuperAdminPage />
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/admin/pickups"
+            element={
+              <AdminRoute>
+                <AdminPickupPage />
               </AdminRoute>
             }
           />

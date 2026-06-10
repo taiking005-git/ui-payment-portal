@@ -2,10 +2,11 @@ import { useEffect, useState } from "react";
 import Button from "../components/Button";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { isSuperAdmin } from "../utils/adminAccess";
 
 function AdminLoginPage() {
   const navigate = useNavigate();
-  const { adminLogin, isAdminLoggedIn } = useAuth();
+  const { adminLogin, isAdminLoggedIn, currentAdmin } = useAuth();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -13,9 +14,12 @@ function AdminLoginPage() {
 
   useEffect(() => {
     if (isAdminLoggedIn) {
-      navigate("/admin/dashboard", { replace: true });
+      navigate(
+        isSuperAdmin(currentAdmin) ? "/admin/dashboard" : "/admin/pickups",
+        { replace: true },
+      );
     }
-  }, [isAdminLoggedIn, navigate]);
+  }, [currentAdmin, isAdminLoggedIn, navigate]);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -28,9 +32,9 @@ function AdminLoginPage() {
 
     setIsLoading(true);
     try {
-      const success = await adminLogin(username, password);
-      if (success) {
-        navigate("/admin/dashboard");
+      const auth = await adminLogin(username, password);
+      if (auth) {
+        navigate(isSuperAdmin(auth.admin) ? "/admin/dashboard" : "/admin/pickups");
       } else {
         setError("Invalid username or password");
       }

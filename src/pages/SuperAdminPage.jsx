@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import Button from "../components/Button";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import {
   approveDocumentApi,
   changeAdminPasswordApi,
@@ -18,8 +18,20 @@ import {
   setProductAvailabilityApi,
   updateProductApi,
   getVerificationStatsApi,
+  downloadVerificationSample,
 } from "../api/adminApi";
+import { uploadVerificationFilesApi } from "../api/verificationApi";
 import { useAuth } from "../context/AuthContext";
+import { isSuperAdmin } from "../utils/adminAccess";
+
+const ACCEPTED_VERIFICATION_FILE_TYPES = [".xlsx", ".xls", ".csv"];
+
+function isAcceptedVerificationFile(file) {
+  const name = file.name.toLowerCase();
+  return ACCEPTED_VERIFICATION_FILE_TYPES.some((extension) =>
+    name.endsWith(extension),
+  );
+}
 
 const getMessageDetails = (message) => {
   const text = message.toLowerCase();
@@ -61,7 +73,8 @@ const getMessageDetails = (message) => {
 
 function SuperAdminPage() {
   const navigate = useNavigate();
-  const { uploadVerificationFiles, adminLogout, currentAdmin } = useAuth();
+  const { adminLogout, currentAdmin } = useAuth();
+  const isCurrentSuperAdmin = isSuperAdmin(currentAdmin);
 
   const handleLogout = async () => {
     try {
@@ -77,6 +90,9 @@ function SuperAdminPage() {
   const [message, setMessage] = useState("");
   const [showMessageModal, setShowMessageModal] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [verificationFiles, setVerificationFiles] = useState([]);
+  const [uploadInputKey, setUploadInputKey] = useState(0);
+  const [uploadSummary, setUploadSummary] = useState(null);
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [allProducts, setAllProducts] = useState([]);
 
@@ -118,6 +134,7 @@ function SuperAdminPage() {
     username: "",
     password: "",
     role: "Admin",
+    pickupPoint: "",
   });
   const [showAdminForm, setShowAdminForm] = useState(false);
   const [selectedPermissions, setSelectedPermissions] = useState([]);
@@ -224,7 +241,7 @@ function SuperAdminPage() {
       applyProducts(products);
       setPickupPointRecords(points);
       setPickupPoints(points.map((point) => point.name));
-      setSalesData(transactions);
+      setSalesData(transactions.filter((s) => s.paymentStatus == "completed"));
       setAdminsList(admins);
       setStats(verificationStats || { studentCount: 0, staffCount: 0 });
     } catch (error) {
@@ -236,11 +253,13 @@ function SuperAdminPage() {
   };
 
   useEffect(() => {
+    if (!isCurrentSuperAdmin) return;
     loadAdminData();
-  }, []);
+  }, [isCurrentSuperAdmin]);
 
   // Check if current admin has permission
   const hasPermission = (permission) => {
+    if (isCurrentSuperAdmin) return true;
     if (!currentAdmin) return true; // Fallback for superadmin
     const permissions = currentAdmin.permissions ?? [];
     if (permissions.includes("all")) return true;
@@ -305,6 +324,7 @@ function SuperAdminPage() {
       const matchesCategory =
         pickupFilterCategory === "all" ||
         sale.category === pickupFilterCategory;
+      sale.paymentStatus;
       return matchesSearch && matchesCategory;
     });
   }, [salesData, pickupSearchTerm, pickupFilterCategory]);
@@ -388,27 +408,79 @@ function SuperAdminPage() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [showMessageModal]);
 
-  // File upload handler
-  const handleUpload = async (event) => {
+  const handleVerificationFileSelection = (event) => {
     setMessage("");
+    setUploadSummary(null);
     const files = Array.from(event.target.files ?? []);
 
     if (!files.length) {
+      setVerificationFiles([]);
+      return;
+    }
+
+    const invalidFiles = files.filter(
+      (file) => !isAcceptedVerificationFile(file),
+    );
+
+    if (invalidFiles.length) {
+      setVerificationFiles([]);
+      setUploadInputKey((key) => key + 1);
+      event.target.value = "";
+      showMessage(
+        `Please select only .xlsx, .xls, or .csv files. Invalid file(s): ${invalidFiles
+          .map((file) => file.name)
+          .join(", ")}`,
+      );
+      return;
+    }
+
+    setVerificationFiles(files);
+  };
+
+  //Template Download
+  const handleTemplateDownload = async () => {
+    setMessage("");
+    setIsUploading(true);
+    try {
+      const success = await downloadVerificationSample();
+      if (!success) {
+        showMessage("Template download failed.");
+      } else {
+        showMessage("Template downloaded successfully!");
+      }
+    } catch {
+      showMessage("Template download failed.");
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  // File upload handler
+  const handleUpload = async () => {
+    setMessage("");
+    setUploadSummary(null);
+
+    if (!verificationFiles.length) {
+      showMessage("Please select at least one Excel or CSV file to upload.");
       return;
     }
 
     setIsUploading(true);
     try {
-      const parsed = await uploadVerificationFiles(files);
+      const parsed = await uploadVerificationFilesApi(verificationFiles);
       if (!parsed) {
         showMessage(
           "Upload failed. The server could not process the file(s). Please check the format and try again.",
         );
         return;
       }
+
       // Refresh verification stats after a successful upload
       const updatedStats = await getVerificationStatsApi();
       setStats(updatedStats || { studentCount: 0, staffCount: 0 });
+      setVerificationFiles([]);
+      setUploadInputKey((key) => key + 1);
+      setUploadSummary(parsed);
       showMessage(
         "Verification records uploaded successfully! The backend has processed the files.",
       );
@@ -418,7 +490,6 @@ function SuperAdminPage() {
       );
     } finally {
       setIsUploading(false);
-      event.target.value = "";
     }
   };
 
@@ -503,6 +574,7 @@ function SuperAdminPage() {
     if (
       newAdmin.username &&
       newAdmin.password &&
+      newAdmin.pickupPoint &&
       selectedPermissions.length > 0
     ) {
       try {
@@ -511,6 +583,9 @@ function SuperAdminPage() {
           username: newAdmin.username,
           password: newAdmin.password,
           role: newAdmin.role,
+          pickupPoint: newAdmin.pickupPoint,
+          pickup_point: newAdmin.pickupPoint,
+          location: newAdmin.pickupPoint,
           permissions: selectedPermissions,
         });
         if (!created) {
@@ -520,7 +595,12 @@ function SuperAdminPage() {
           return;
         }
         setAdminsList(await listAdminsApi());
-        setNewAdmin({ username: "", password: "", role: "Admin" });
+        setNewAdmin({
+          username: "",
+          password: "",
+          role: "Admin",
+          pickupPoint: "",
+        });
         setSelectedPermissions([]);
         setShowAdminForm(false);
         showMessage("Admin created successfully with selected permissions!");
@@ -532,7 +612,7 @@ function SuperAdminPage() {
       }
     } else {
       showMessage(
-        "Please fill in username, password and select at least one permission!",
+        "Please fill in username, password, pickup location and select at least one permission!",
       );
     }
   };
@@ -754,13 +834,27 @@ function SuperAdminPage() {
     }
   };
 
+  if (!currentAdmin) {
+    return (
+      <article className="panel single-panel">
+        <p className="eyebrow">Checking access</p>
+        <h2>Loading admin profile</h2>
+        <p>Please wait while we verify your dashboard access.</p>
+      </article>
+    );
+  }
+
+  if (!isCurrentSuperAdmin) {
+    return <Navigate to="/admin/pickups" replace />;
+  }
+
   return (
     <div className="admin-dashboard-layout">
       <aside className="admin-sidebar">
         <div className="brand">
           <div className="brand-mark">UI</div>
           <div className="brand-copy">
-            <strong>Super Admin</strong>
+            <strong> Admin</strong>
             <small className="admin-eyebrow">Control Panel</small>
           </div>
         </div>
@@ -822,7 +916,7 @@ function SuperAdminPage() {
         {/* Dashboard Tab */}
         {activeTab === "dashboard" && (
           <article className="panel">
-            <p className="eyebrow">Super Admin Dashboard</p>
+            <p className="eyebrow">Admin Dashboard</p>
             <h2>Operations Overview</h2>
             <p>Welcome to the UI Identity Products Portal Admin Dashboard</p>
 
@@ -923,13 +1017,68 @@ function SuperAdminPage() {
             <label>
               Select Excel or CSV files
               <input
+                key={uploadInputKey}
                 type="file"
                 accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"
                 multiple
-                onChange={handleUpload}
+                onChange={handleVerificationFileSelection}
+                disabled={isUploading}
               />
             </label>
+
+            {verificationFiles.length > 0 && (
+              <div className="upload-preview">
+                <strong>Selected file(s)</strong>
+                <ul>
+                  {verificationFiles.map((file) => (
+                    <li key={`${file.name}-${file.lastModified}`}>
+                      {file.name} ({Math.ceil(file.size / 1024)} KB)
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <div className="inline-actions" style={{ marginTop: "12px" }}>
+              <Button
+                variant="primary"
+                className="primary-action compact"
+                type="button"
+                onClick={handleUpload}
+                disabled={isUploading || verificationFiles.length === 0}
+              >
+                {isUploading ? "Uploading..." : "Upload Records"}
+              </Button>
+              <Button
+                variant="primary"
+                className="primary-action compact"
+                type="button"
+                onClick={handleTemplateDownload}
+                disabled={isUploading}
+              >
+                {isUploading ? "Downloading..." : "Download Template"}
+              </Button>
+              <Button
+                variant="secondary"
+                className="secondary-action compact"
+                type="button"
+                onClick={() => {
+                  setVerificationFiles([]);
+                  setUploadSummary(null);
+                  setUploadInputKey((key) => key + 1);
+                }}
+                disabled={isUploading || verificationFiles.length === 0}
+              >
+                Clear Selection
+              </Button>
+            </div>
+
             {isUploading && <p className="helper">Processing file(s)...</p>}
+            {uploadSummary && (
+              <p className="form-success">
+                Upload complete. Verification records have been refreshed.
+              </p>
+            )}
 
             <div style={{ marginTop: "24px" }}>
               <h3>Loaded Records</h3>
@@ -1209,6 +1358,22 @@ function SuperAdminPage() {
                     <option>Admin</option>
                   </select>
                 </label>
+                <label>
+                  Assigned Pickup Location
+                  <select
+                    value={newAdmin.pickupPoint}
+                    onChange={(e) =>
+                      setNewAdmin({ ...newAdmin, pickupPoint: e.target.value })
+                    }
+                  >
+                    <option value="">Select pickup location</option>
+                    {pickupPoints.map((point) => (
+                      <option key={point} value={point}>
+                        {point}
+                      </option>
+                    ))}
+                  </select>
+                </label>
 
                 <div style={{ marginTop: "16px" }}>
                   <h4 style={{ margin: "0 0 12px 0" }}>Select Permissions:</h4>
@@ -1425,6 +1590,7 @@ function SuperAdminPage() {
                     <th>Phone</th>
                     <th>Email</th>
                     <th>Category</th>
+                    <th>Payment Status</th>
                     <th>Actions</th>
                   </tr>
                 </thead>
@@ -1438,6 +1604,7 @@ function SuperAdminPage() {
                       <td style={{ textTransform: "capitalize" }}>
                         {sale.category}
                       </td>
+                      <td>{sale.paymentStatus}</td>
                       <td>
                         <button
                           className="secondary-action compact"
@@ -1957,13 +2124,19 @@ function SuperAdminPage() {
               <p>
                 <strong>Purchase Date:</strong> {selectedUser.purchaseDate}
               </p>
+              <p>
+                <strong>Payment Status:</strong> {selectedUser.paymentStatus}
+              </p>
             </div>
             <div className="inline-actions">
               <button
                 className="primary-action"
                 type="button"
                 onClick={() => handleConfirmPickup(selectedUser.id)}
-                disabled={loadingStates.confirmPickup}
+                disabled={
+                  loadingStates.confirmPickup ||
+                  selectedUser.paymentStatus !== "completed"
+                }
               >
                 {loadingStates.confirmPickup ? "Confirming…" : "Confirm Pickup"}
               </button>
